@@ -22,6 +22,7 @@ These links always give you the newest version.
 - Until then, Ogre Falls is sealed and isn't marked on your map.
 - Townsfolk point you to your next task: someone with a gold **!**, someone waiting to pay you, where your task sends you, or the ferry.
 - **Ogre Hunter** now sends you into the eastern wilds after ogres and trolls.
+- Your level is shown in gold above your party's names. Companions and a co-op friend always share it.
 
 ## New in 4.9: side quests
 
