@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 4.9** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 5.0** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,13 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 5.0: the Ogre King comes last
+
+- After you win back the Captain's Seal, nobody knows where the Ogre King hides. Finish all 10 side quests in both lands, and the last person you help tells you the way.
+- Until then, Ogre Falls is sealed and isn't marked on your map.
+- Townsfolk point you to your next task: someone with a gold **!**, someone waiting to pay you, where your task sends you, or the ferry.
+- **Ogre Hunter** now sends you into the eastern wilds after ogres and trolls.
 
 ## New in 4.9: side quests
 
@@ -56,7 +63,7 @@ No ship will sail east without the Captain's Seal, and the Bandit Lord of the Ol
 
 - **A whole world:** two continents of towns, forests, plains, caverns and dungeons, with a new world every time you start an adventure.
 - **Build a party:** hire up to four companions at the inns, and fight side by side.
-- **Side quests:** ten tasks across both continents, from clearing caves to hunting ogres. Look for the gold ! over a townsperson's head.
+- **Side quests:** ten tasks across both continents, from clearing caves to hunting ogres. Look for the gold ! over a townsperson's head. Finish them all to learn where the Ogre King hides.
 - **Online co-op:** a friend can join your game from their own computer and adventure with you in real time.
 - **Cunning bosses:** the Spider Queen, the Bandit Lord, the Wraith Lord and the Ogre King each fight their own way, grow furious as you wound them, and speak out loud.
 - **Townsfolk who help:** anyone in town will point you to your next step and mark it on your map. Shopkeepers remember you, and you can haggle once a visit.
