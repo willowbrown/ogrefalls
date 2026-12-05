@@ -10,7 +10,7 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
 | | |
 |---|---|
-| **Windows** | [OgreFalls-Setup.exe](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-Setup.exe) (30 MB) |
+| **Windows** | [OgreFalls-Setup.exe](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-Setup.exe) (30 MB), or the same installer as a [.zip](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-Setup.zip) |
 | **Mac, Apple Silicon** (M1, M2, M3, M4…) | [OgreFalls-macOS-AppleSilicon.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-AppleSilicon.tar.gz) (37 MB) |
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
@@ -67,6 +67,8 @@ No ship will sail east without the Captain's Seal, and the Bandit Lord of the Ol
 
 1. Download **OgreFalls-Setup.exe** and open it.
 2. Follow the steps, then start Ogre Falls from the Start menu.
+
+Your browser says the file "isn't commonly downloaded" and offers to delete or verify it? The installer is safe. In Chrome, open the downloads list and choose **Keep** or **Download suspicious file**. In Edge, click **⋯** next to the download, choose **Keep**, then **Show more › Keep anyway**. Or download the .zip instead, unpack it, and open OgreFalls-Setup.exe inside.
 
 "Windows protected your PC"? Click **More info**, then **Run anyway**. It appears for games from independent developers.
 
