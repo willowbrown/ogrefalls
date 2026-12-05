@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 5.3** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 5.4** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,14 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 5.4: Rimeholm and Cinderreach
+
+- **The Icewell Caverns** on Rimeholm are open: three floors of ice, with ice wolves that hunt in packs and frost wisps whose ice shards **chill** (slow) you.
+- **Jarl Hrimfang**, the Frost Jarl, waits at the bottom. He hurls ice, stamps a ring of frost (step back!) and calls his wolves. He carries the **first Ember Key**.
+- **The Obsidian Halls** on Cinderreach are open: four floors of black obsidian with lava in the seams, with ash imps and lava hounds that leave **burning ground** behind them.
+- **The Cinder Queen**, a great fire salamander, waits at the bottom. She spits liquid fire that sets the ground alight around you, and calls her young. She carries the **second Ember Key**.
+- The townsfolk and the quest sheet lead you from one to the next. The Titan's Forge opens in a coming update.
 
 ## New in 5.3: a first look at the Shattered Isles
 
@@ -87,7 +95,7 @@ No ship will sail east without the Captain's Seal, and the Bandit Lord of the Ol
 
 - **A whole world:** two continents of towns, forests, plains, caverns and dungeons, with a new world every time you start an adventure.
 - **Build a party:** hire up to four companions at the inns, and fight side by side.
-- **The Shattered Isles (preview):** beat the Ogre King and sail on to four islands of snow, ash and fire.
+- **The Shattered Isles:** beat the Ogre King and sail on to four islands of snow, ash and fire, and take the Ember Keys from Jarl Hrimfang and the Cinder Queen.
 - **Side quests:** ten tasks across both continents, from clearing caves to hunting ogres. Look for the gold ! over a townsperson's head. Finish them all to learn where the Ogre King hides.
 - **Online co-op:** a friend can join your game from their own computer and adventure with you in real time.
 - **Cunning bosses:** the Spider Queen, the Bandit Lord, the Wraith Lord and the Ogre King each fight their own way, grow furious as you wound them, and speak out loud.
