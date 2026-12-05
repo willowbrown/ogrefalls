@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 4.6** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 4.7** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,12 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 4.7: easier co-op setup
+
+- When you host co-op, the screen now shows the right address for a friend in the same home first.
+- Tailscale and other VPN addresses are listed on their own line, marked as working only if your friend is on the same VPN.
+- Players on 4.6 can still join a 4.7 host, and the other way round.
 
 ## New in 4.6: better sound
 
@@ -94,6 +100,8 @@ xattr -cr /Applications/OgreFalls.app
 ## Playing online with a friend
 
 The host chooses **Host co-op** in the pause menu, and the friend picks **Join a friend's game** on the title screen. If Windows asks whether Ogre Falls may use the network, click **Allow**.
+
+Your friend types the address the host's screen shows. In the same home, use the first one. A Tailscale address (starting 100.) only works if your friend has Tailscale too. From another home without Tailscale, the host's router must forward TCP port 7777 to the host's computer, and the friend types the host's public address.
 
 ## Credits
 
