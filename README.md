@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 5.1** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 5.2** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,12 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 5.2: the townsfolk talk to you
+
+- Talk to anyone in town and they say their lines out loud: quest givers, villagers, innkeepers, shopkeepers, smiths, the wizard, priests, the ferryman and adventurers for hire.
+- Everyone has a voice of their own: smiths are gruff, the ferryman is deep, priests and the wizard echo a little, and no two villagers sound quite alike.
+- Shopkeepers don't repeat their greeting each time you buy something. In co-op, a friend hears the people they talk to as well.
 
 ## New in 5.1: stronger mages and archers
 
