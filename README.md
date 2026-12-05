@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 4.7** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 4.8** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,13 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 4.8: jump, and E to talk
+
+- Press **Space** to jump. In co-op your friend sees you jump too.
+- Press **E** to talk to the person you're pointing at, open doors and use things. Left click always attacks now.
+- The left and right arrow keys turn.
+- Players on 4.6 and 4.7 can still play co-op with 4.8.
 
 ## New in 4.7: easier co-op setup
 
@@ -83,9 +90,12 @@ xattr -cr /Applications/OgreFalls.app
 |---|---|
 | WASD | Move (A/D step sideways) |
 | Mouse | Look |
+| Left / right arrows | Turn |
 | Left click | Attack (hold to keep going) |
 | Right click / T | Class skill |
-| Space | Talk, open, use |
+| E | Talk, open, use |
+| Space | Jump |
+| F / G | Potion / elixir |
 | B | Bag |
 | P | Party |
 | M | Map |
