@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 5.0** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 5.1** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,12 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 5.1: stronger mages and archers
+
+- **Mage:** Firebolt can be cast once every second, instead of about every 2 seconds.
+- **Archer:** arrows hit about 35–45% harder, and the bonus grows with your level and your weapon.
+- In co-op, a friend playing a mage or an archer gets the same boosts.
 
 ## New in 5.0: the Ogre King comes last
 
@@ -74,9 +80,9 @@ No ship will sail east without the Captain's Seal, and the Bandit Lord of the Ol
 ### Choose your class
 
 - **Warrior:** the most health and defense, with an old sword.
-- **Archer:** a hunting bow and 20 arrows; arrows hit harder, and sharp eyes see further in the dark.
+- **Archer:** a hunting bow and 20 arrows; arrows hit hard, growing stronger with every level, and sharp eyes see further in the dark.
 - **Cleric:** casts Heal on themselves and every nearby companion.
-- **Mage:** the least health, but casts Firebolt, which ignores armor.
+- **Mage:** the least health, but casts Firebolt once a second, and it ignores armor.
 
 ## How to install
 
