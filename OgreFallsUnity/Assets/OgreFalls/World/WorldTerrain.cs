@@ -68,7 +68,7 @@ namespace OgreFalls.World
             terrain.materialTemplate = terrainMaterial;
             terrain.heightmapPixelError = 3f;
             terrain.basemapDistance = 120f;
-            terrain.drawInstanced = true;
+            terrain.drawInstanced = false;   // instanced terrain draws nothing in a player build (fine in the editor)
             terrain.detailObjectDistance = 70f;
             terrain.detailObjectDensity = 1f;
             terrain.treeDistance = 400f;

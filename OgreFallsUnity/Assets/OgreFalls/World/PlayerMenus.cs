@@ -115,16 +115,30 @@ namespace OgreFalls.World
 
         /// <summary>
         /// Started with -autoshot (for checking a build): after 15 s, a picture of the title screen goes to the
-        /// game's data folder as autoshot.png, and after 30 s the game quits. Nothing is saved.
+        /// game's data folder as autoshot.png; then you go out to the world, and at 25 s a picture of it goes to
+        /// autoshot-world.png. At 30 s the game quits. Nothing is saved.
         /// </summary>
         void AutoShot()
         {
             if (!System.Environment.GetCommandLineArgs().Contains("-autoshot")) return;
             float t = Time.realtimeSinceStartup;
-            if (t > 15f && !autoShotTaken) { autoShotTaken = true; ScreenCapture.CaptureScreenshot("autoshot.png"); }
+            Storage.Off = true;
+            if (t > 15f && autoShots == 0) { autoShots = 1; ScreenCapture.CaptureScreenshot("autoshot.png"); }
+            else if (t > 16f && autoShots == 1) { autoShots = 2; box.Close(); TravelTo("world"); }
+            else if (t > 25f && autoShots == 2) { autoShots = 3; ScreenCapture.CaptureScreenshot("autoshot-world.png"); LogTerrain(); }
             if (t > 30f) Application.Quit();
         }
-        bool autoShotTaken;
+        int autoShots;
+
+        static void LogTerrain()
+        {
+            foreach (var tr in Terrain.activeTerrains)
+            {
+                var m = tr.materialTemplate; var td = tr.terrainData;
+                Debug.Log($"OgreFalls autoshot: terrain {tr.name} at {tr.transform.position}, size {td.size}, enabled {tr.enabled}/{tr.gameObject.activeInHierarchy}, drawInstanced {tr.drawInstanced}, height mid {td.GetHeight(td.heightmapResolution / 2, td.heightmapResolution / 2)}, layers {td.terrainLayers.Length}, material {(m == null ? "none" : m.shader.name + " supported " + m.shader.isSupported + " keywords " + string.Join(",", m.shaderKeywords))}");
+            }
+            Debug.Log("OgreFalls autoshot: " + Terrain.activeTerrains.Length + " terrains");
+        }
 
         /// <summary>The I key: who you are, what you carry and what you're about (GameUi's character sheet).</summary>
         Dialog CharacterSheet()
