@@ -217,6 +217,9 @@ namespace OgreFalls.World
             Slain?.Invoke(e == null ? by ?? "something" : (e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}") + "." + Gloat(e));
         }
 
+        /// <summary>Hurt by something that isn't a creature (a spike trap).</summary>
+        public void HurtBy(Vector2 you, int dmg, string by) { if (Me != null && !Me.Dead) HurtYou(null, you, dmg, by); }
+
         // ------------------------------------------------------------------ rewards
 
         int EmberKeys => (Me.Flags.Contains("emberkey:ice") ? 1 : 0) + (Me.Flags.Contains("emberkey:fire") ? 1 : 0) + (Me.Flags.Contains("emberkey:sea") ? 1 : 0);

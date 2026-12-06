@@ -580,6 +580,42 @@ namespace OgreFalls.EditorTools
                     foreach (var e in map.Enemies.ToArray()) if (e != foe && (e.Awake || e.Def.Key == "firecrystal")) life(player).Wound(e, e.Hp + 5);
                     if (player.OpenDialog != null) { Log($"\"{player.OpenDialog.Title}\""); player.ChooseOption(0); }
                     player.Me.Hp = player.Me.MaxHp;
+                    Goto(66);
+                    return;
+                }
+                case 66:   // a hidden spike trap on this level: stand beside it and walk on
+                {
+                    if (t < 0.3f) return;
+                    trapAt = null;
+                    for (int x = 0; x < map.W && trapAt == null; x++)
+                        for (int z = 0; z < map.H && trapAt == null; z++)
+                        {
+                            if (map.Get(x, z) != Tile.TrapHidden) continue;
+                            for (int k = 0; k < 4; k++)
+                            {
+                                int bx = x - Dirs.DX[k], bz = z - Dirs.DZ[k];
+                                if (!map.Walkable(bx, bz) || map.Get(bx, bz) is Tile.TrapHidden or Tile.TrapShown or Tile.StairsUp or Tile.StairsDown) continue;
+                                player.StandAt(bx, bz, k);
+                                trapAt = new Vector2Int(x, z);
+                                break;
+                            }
+                        }
+                    if (trapAt == null) { trapSprung = true; Log("no hidden trap on this level"); GotoLadder(player, map); return; }
+                    trapHp = player.Me.Hp;
+                    Next(Keys(UnityEngine.InputSystem.Key.W));
+                    return;
+                }
+                case 67:
+                    if (t < 0.45f) return;
+                    Next(Keys());
+                    return;
+                case 68:
+                {
+                    if (t < 0.3f) return;
+                    var v = trapAt.Value;
+                    trapSprung = map.Get(v.x, v.y) == Tile.TrapShown && player.Me.Hp < trapHp;
+                    Log($"the spike trap at ({v.x}, {v.y}): now {map.Get(v.x, v.y)}; your health {trapHp} -> {player.Me.Hp}; standing at {pos}");
+                    Shot("play-8e-trap");
                     GotoLadder(player, map);
                     return;
                 }
@@ -692,7 +728,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 74:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && mapped && fireBurned && fistsCame && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -719,6 +755,9 @@ namespace OgreFalls.EditorTools
         static bool questTaken, questPaid, questCounted, fallsShut;
         static bool hired, followed;
         static Enemy isleBoss;
+        static Vector2Int? trapAt;
+        static int trapHp;
+        static bool trapSprung;
         static bool fireBurned, fistsCame;
         static bool mapped;
         static List<Companion> stashed;

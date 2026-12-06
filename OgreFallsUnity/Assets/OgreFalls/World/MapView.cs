@@ -41,6 +41,14 @@ namespace OgreFalls.World
                 }
         }
 
+        /// <summary>A square changed (a trap found): its colour on the map, if you've seen it.</summary>
+        public void TileChanged(GameMap map, int x, int z)
+        {
+            if (map != texFor || tex == null || !map.Explored[x, z]) return;
+            tex.SetPixel(x, map.H - 1 - z, Colour(map.T[x, z]));
+            dirty = true;
+        }
+
         static Color32 C(byte r, byte g, byte b) => new Color32(r, g, b, 255);
 
         static Color32 Colour(Tile t) => t switch

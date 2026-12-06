@@ -670,7 +670,38 @@ namespace OgreFalls.World
         void OnEnterTile()
         {
             life?.PickUp(tileX, tileZ);
+            if (map.Get(tileX, tileZ) is Tile.TrapHidden or Tile.TrapShown) TriggerTrap();
+            SpotTraps();
             EnterTileTravel();
+        }
+
+        /// <summary>Spikes burst from the floor (GamePlay.TriggerTrap): the trap shows from then on.</summary>
+        void TriggerTrap()
+        {
+            Reveal(tileX, tileZ);
+            int dmg = Mathf.Max(1, 3 + map.Tier * 2 + Random.Range(0, 4) - Me.Defense / 2);
+            Say($"Spikes burst from the floor! You take {dmg} damage.");
+            life?.HurtBy(pos, dmg, "a spike trap");
+        }
+
+        /// <summary>Each step, a one-in-four chance of spotting each hidden trap beside you.</summary>
+        void SpotTraps()
+        {
+            for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (map.Get(tileX + dx, tileZ + dz) == Tile.TrapHidden && Random.value < 0.25f)
+                    {
+                        Reveal(tileX + dx, tileZ + dz);
+                        Say("You spot a hidden spike trap.");
+                    }
+        }
+
+        void Reveal(int x, int z)
+        {
+            if (map.Get(x, z) == Tile.TrapShown) return;
+            map.Change(x, z, Tile.TrapShown);
+            world.TileChanged(x, z);
+            mapView.TileChanged(map, x, z);
         }
 
         void EnterTileTravel()
