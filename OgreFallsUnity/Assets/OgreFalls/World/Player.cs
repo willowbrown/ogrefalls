@@ -133,6 +133,14 @@ namespace OgreFalls.World
                 Arrive(m, new Vector2(save.X, save.Z), save.Dir);
             else if (save != null && PlaceOf(save.MapKey) is Place p)
                 Arrive(world.Map, new Vector2(p.X, p.Z), GameMaps.OpenDir(world.Map, p.X, p.Z));
+            else if (world.Map.Places.Find(p => p.IsHome) is Place home && world.Maps.TryGet(home.Key, out var town))
+            {
+                // A new adventure starts inside your home town, just in from its gate (as the raylib game does), facing the square.
+                Arrive(town, new Vector2(town.StartX, town.StartZ), 0);
+                if (string.IsNullOrEmpty(Me.Data.RecallKey)) { Me.Data.RecallKey = town.Key; Me.Data.RecallX = town.StartX; Me.Data.RecallZ = town.StartZ; }   // the Scroll of Return knows the way home
+                var middle = new Vector2(town.W / 2f, town.H / 2f) - pos;
+                if (middle.sqrMagnitude > 0.01f) yaw = yawTarget = GameSpace.YawOf(middle);
+            }
             else
             {
                 Arrive(world.Map, world.StartTile, 0);
