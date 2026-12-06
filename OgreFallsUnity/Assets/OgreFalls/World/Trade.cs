@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
+using Color32 = UnityEngine.Color32;
 
 namespace OgreFalls.World
 {
     /// <summary>
     /// The inn, the shops and the bag, ported from GamePlay.cs (InnDialog, Rest, ShopDialog, BuyGear, EquipMenu,
-    /// SellMenu, Buy) and GameBag.cs (InventoryMenu, as a list rather than a grid of icons). Prices are the shops'
-    /// list prices: haggling, loyal-customer discounts and the keepers' chatter (ShopTalk.cs) aren't ported yet.
+    /// SellMenu, Buy) and GameBag.cs (InventoryMenu). The keepers' memory, chatter and haggling are in TradeTalk.cs.
     /// </summary>
-    sealed class Trade
+    sealed partial class Trade
     {
         readonly Fighter me;
         readonly Func<GameMap> map;
@@ -153,7 +154,7 @@ namespace OgreFalls.World
                     me.HasRecall ? "Your Scroll of Return will bring you back here." : "The innkeeper will also hand you a Scroll of Return, bound to this inn.",
                     $"You have {me.Gold} gold.",
                 },
-                Options = { ($"Rest the night ({price} gold)", () => Rest(price)), ("Leave", null) },
+                Options = { ($"Rest the night ({price} gold)", () => Rest(price)), ("Buy food for the road", () => Provisions(npc)), ("Leave", null) },
             });
         }
 
@@ -188,34 +189,48 @@ namespace OgreFalls.World
             _ => "Welcome.",
         };
 
-        /// <summary>What a shop sells here. The Blessing of Valor isn't offered: blessings aren't ported yet.</summary>
-        public static List<ShopItem> Stock(Npc npc) => Shops.Stock(npc.Shop, npc.Town).Where(s => s.Ware != Ware.Blessing).ToList();
+        /// <summary>What a shop sells here.</summary>
+        public static List<ShopItem> Stock(Npc npc) => Shops.Stock(npc.Shop, npc.Town).ToList();
 
         public void Shop(Npc npc)
         {
+            var stock = Stock(npc);
+            if (shopTalkFor != ShopKey(npc))
+            {
+                shopTalkFor = ShopKey(npc);
+                var said = ShopChatter(npc, stock);
+                shopTalk = new List<string> { $"{npc.Name}: \"{said[0]}\"" };
+                shopTalk.AddRange(said.Skip(1).Select(l => $"\"{l}\""));
+            }
             var d = new Dialog { Title = $"{map().Name}  -  {Shops.Title(npc.Shop)}" };
-            d.Lines.Add($"{npc.Name}: \"{Greeting(npc.Shop)}\"");
-            d.Lines.Add($"You have {me.Gold} gold.   Bag: {me.BagUsed}/{me.BagSize}");
-            foreach (var item in Stock(npc))
+            d.Lines.AddRange(shopTalk.Skip(Math.Max(0, shopTalk.Count - 5)));
+            int off = DiscountPct(npc);
+            string money = $"You have {me.Gold} gold.   Bag: {me.BagUsed}/{me.BagSize}";
+            if (off > 0) money += $"   Your price: {off}% off";
+            d.Lines.Add(money);
+            foreach (var item in stock)
             {
                 var it = item;
-                d.Options.Add(($"{it.Name}  -  {it.Price}g   {it.Desc}{it.ForWhom}", () =>
+                int price = PriceFor(it, npc);
+                d.Options.Add(($"{it.Name}  -  {price}g   {it.Desc}{it.ForWhom}", () =>
                 {
-                    if (it.Ware is Ware.Weapon or Ware.Armor or Ware.Shield) BuyGear(it, npc);
-                    else { Buy(it); Shop(npc); }
+                    if (it.Ware is Ware.Weapon or Ware.Armor or Ware.Shield) BuyGear(it, npc, price);
+                    else { if (Buy(it with { Price = price })) NoteSpent(npc, price); Shop(npc); }
                 }));
             }
+            if (npc.Shop != BuildingKind.Temple && !haggled.ContainsKey(ShopKey(npc))) d.Options.Add(("Haggle for a better price", () => Haggle(npc)));
             if (npc.Shop != BuildingKind.Temple) d.Options.Add(("Sell to the merchant", () => SellMenu(npc, 0)));
-            d.Options.Add(("Leave", null));
+            if (d.Options.Count < 10) d.Options.Add(("Leave", null));   // ten fit; Esc always closes
             show(d);
         }
 
         /// <summary>Bought gear goes into the bag; then you may put it on straight away.</summary>
-        public void BuyGear(ShopItem s, Npc shop)
+        public void BuyGear(ShopItem s, Npc shop, int price)
         {
-            if (me.Gold < s.Price) { say($"You can't afford the {s.Name}."); Shop(shop); return; }
+            if (me.Gold < price) { say($"You can't afford the {s.Name}."); Shop(shop); return; }
             if (me.BagFree <= 0) { say($"Your bag is full ({me.BagSize} slots). Sell or drop something, or buy a bigger bag at a general store."); Shop(shop); return; }
-            me.Gold -= s.Price;
+            me.Gold -= price;
+            NoteSpent(shop, price);
             Sounds.Play(Snd.Coin);
             var item = GearItem.From(s);
             me.Bag.Add(item);
@@ -284,14 +299,16 @@ namespace OgreFalls.World
                     if (me.Hp == me.MaxHp && (me.Data.Party ?? new List<Companion>()).All(c => c.Hp == c.MaxHp)) refuse = "You and your companions are already in good health.";
                     else { me.Hp = me.MaxHp; foreach (var c in me.Data.Party ?? new List<Companion>()) c.Hp = c.MaxHp; }
                     break;
+                case Ware.Blessing: me.BlessTurns = 150; me.BlessBonus = item.Power; break;
                 default: refuse = "That isn't for sale in the Unity version yet."; break;
             }
             if (refuse != null) { say(refuse); return false; }
             me.Gold -= item.Price;
-            Sounds.Play(Snd.Coin);
+            Sounds.Play(item.Ware is Ware.Healing or Ware.Blessing ? Snd.Secret : Snd.Coin);
             say(item.Ware switch
             {
                 Ware.Healing => "The priest's prayer washes over your party. You are fully healed.",
+                Ware.Blessing => $"You feel the blessing of valor. (+{item.Power} attack for 150 seconds)",
                 Ware.Bag => $"You buy the {item.Name} and strap it to your pack. Your bag now holds {me.BagSize}.",
                 _ => $"You buy the {item.Name}.",
             });
@@ -309,6 +326,9 @@ namespace OgreFalls.World
             if (me.ThunderScrolls > 0) list.Add(($"Thunder scroll  (you have {me.ThunderScrolls})", 60, () => me.ThunderScrolls--));
             if (me.FrostScrolls > 0) list.Add(($"Frost scroll  (you have {me.FrostScrolls})", 75, () => me.FrostScrolls--));
             if (me.Elixirs > 0) list.Add(($"Elixir  (you have {me.Elixirs})", 55, () => me.Elixirs--));
+            // Gems fetch their full worth; food half what the inn charges.
+            foreach (var g in Fighter.Gems.Concat(Fighter.Foods).Where(g => me.Count(g) > 0).ToList())
+                list.Add(($"{Fighter.GoodName(g)}  (you have {me.Count(g)})", Fighter.IsFood(g) ? Math.Max(1, Fighter.GoodValue(g) / 2) : Fighter.GoodValue(g), () => me.LoseGood(g, 1)));
             return list;
         }
 
@@ -321,10 +341,18 @@ namespace OgreFalls.World
             var d = new Dialog
             {
                 Title = $"Sell to the {Shops.Title(npc.Shop)}",
-                Lines = { $"{npc.Name}: \"I'll take anything off your hands, for half what it's worth.\"", $"You have {me.Gold} gold." },
+                Lines =
+                {
+                    Loyalty(npc) > 0
+                        ? $"{npc.Name}: \"For a good customer like you, I'll pay a little over the usual.\""
+                        : $"{npc.Name}: \"I'll take anything off your hands, for half what it's worth.\"",
+                    $"You have {me.Gold} gold.",
+                },
             };
             if (goods.Count == 0) d.Lines.Add("You have nothing to sell. Gear you wear must be taken off first (B, then Take off gear).");
-            foreach (var (label, price, take) in goods.Skip(page * per).Take(per))
+            foreach (var (label, basePrice, take) in goods.Skip(page * per).Take(per))
+            {
+                int price = SellPriceAt(basePrice, npc);
                 d.Options.Add(($"{label}  -  {price}g", () =>
                 {
                     take();
@@ -333,6 +361,7 @@ namespace OgreFalls.World
                     say($"Sold for {price} gold.");
                     SellMenu(npc, page);
                 }));
+            }
             if (page + 1 < pages) d.Options.Add(("Next page", () => SellMenu(npc, page + 1)));
             if (page > 0) d.Options.Add(("Previous page", () => SellMenu(npc, page - 1)));
             d.Options.Add(("Back to buying", () => Shop(npc)));
@@ -343,39 +372,165 @@ namespace OgreFalls.World
 
         static string BagName(int slots) => slots switch { >= 32 => "Merchant's Trunk", >= 16 => "Bottomless Sack", >= 12 => "Large Satchel", _ => "Traveler's Pack" };
 
+        /// <summary>Set by the player: drink, read or eat something from the bag ("potion", "elixir", "fire",
+        /// "thunder", "frost", "recall").</summary>
+        public Action<string> Use;
+
+        public const int RecallCooldownSecs = 10 * 60;
+        string RecallWait => $"{me.Data.RecallCooldown / 60}:{me.Data.RecallCooldown % 60:00}";
+
+        static readonly Color32 HealRed = BagIcons.C(220, 30, 50), ElixirGold = BagIcons.C(250, 190, 40), FireOrange = BagIcons.C(250, 110, 20),
+            ThunderBlue = BagIcons.C(80, 160, 255), FrostBlue = BagIcons.C(170, 225, 255), ReturnPurple = BagIcons.C(170, 90, 255);
+
+        static (string Name, string Info, UnityEngine.Texture2D Icon, string Use, string Key) SupplyLook(string s) => s switch
+        {
+            "potion" => ("Healing potion", "Restores some health. (F)", BagIcons.PotionIcon(HealRed), "Drink one", "potion"),
+            "elixir" => ("Elixir", "Restores all health. (G)", BagIcons.PotionIcon(ElixirGold), "Drink one", "elixir"),
+            "fire" => ("Fire scroll", "A fireball where you aim. (X)", BagIcons.ScrollIcon(FireOrange), "Read one", "fire"),
+            "frost" => ("Frost scroll", "Freezes every foe in sight for a few seconds. (Q)", BagIcons.ScrollIcon(FrostBlue), "Read one", "frost"),
+            _ => ("Thunder scroll", "Lightning strikes every foe in sight. (C)", BagIcons.ScrollIcon(ThunderBlue), "Read one", "thunder"),
+        };
+
+        int Have(string s) => s switch { "potion" => me.Potions, "elixir" => me.Elixirs, "fire" => me.FireScrolls, "frost" => me.FrostScrolls, _ => me.ThunderScrolls };
+
+        void Lose(string s, int n)
+        {
+            switch (s)
+            {
+                case "potion": me.Potions = Math.Max(0, me.Potions - n); break;
+                case "elixir": me.Elixirs = Math.Max(0, me.Elixirs - n); break;
+                case "fire": me.FireScrolls = Math.Max(0, me.FireScrolls - n); break;
+                case "frost": me.FrostScrolls = Math.Max(0, me.FrostScrolls - n); break;
+                default: me.ThunderScrolls = Math.Max(0, me.ThunderScrolls - n); break;
+            }
+        }
+
+        static UnityEngine.Texture2D GoodIcon(string g) => g switch
+        {
+            "Apple" => BagIcons.AppleIcon(), "Bread" => BagIcons.BreadIcon(), "RoastMeat" => BagIcons.MeatIcon(),
+            _ => BagIcons.GemIcon(GemColour(g)),
+        };
+
+        static Color32 GemColour(string g) => g switch
+        {
+            "Amethyst" => BagIcons.C(170, 90, 230), "Ruby" => BagIcons.C(225, 30, 55), "Sapphire" => BagIcons.C(40, 90, 235),
+            "Emerald" => BagIcons.C(30, 190, 90), _ => BagIcons.C(215, 240, 255),
+        };
+
+        string GoodInfo(string g) => Fighter.IsFood(g)
+            ? $"Eat it (H) to heal you and your companions {me.MealHeal(g)} over {Fighter.MealSecs} seconds."
+            : $"A merchant will pay up to {Fighter.GoodValue(g)} gold for it.";
+
+        /// <summary>The bag (B, GameBag.InventoryMenu): every slot as a grid, empty ones too. Click a slot to use it.</summary>
         public void Bag(int page = 0)
         {
-            const int per = 6;
-            int pages = Math.Max(1, (me.Bag.Count + per - 1) / per);
-            page = Math.Max(0, Math.Min(page, pages - 1));
-            var d = new Dialog { Title = $"Bag  ({me.BagUsed}/{me.BagSize} slots)" };
-            d.Lines.Add($"You wear: {me.MyGear.Describe()}.   Attack {me.Attack}, defense {me.Defense}.");
-            var supplies = new List<string>();
-            if (me.Potions > 0) supplies.Add($"{me.Potions} healing potion{(me.Potions == 1 ? "" : "s")} (F)");
-            if (me.Elixirs > 0) supplies.Add($"{me.Elixirs} elixir{(me.Elixirs == 1 ? "" : "s")}");
-            if (me.FireScrolls > 0) supplies.Add($"{me.FireScrolls} fire scroll{(me.FireScrolls == 1 ? "" : "s")}");
-            if (me.ThunderScrolls > 0) supplies.Add($"{me.ThunderScrolls} thunder scroll{(me.ThunderScrolls == 1 ? "" : "s")}");
-            if (me.FrostScrolls > 0) supplies.Add($"{me.FrostScrolls} frost scroll{(me.FrostScrolls == 1 ? "" : "s")}");
-            if (me.HasRecall) supplies.Add("the Scroll of Return");
-            if (me.Data.Goods != null) foreach (var (name, n) in me.Data.Goods) if (n > 0) supplies.Add($"{n} {System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", " ").ToLowerInvariant()}");
-            d.Lines.Add(supplies.Count > 0 ? "Supplies: " + string.Join(", ", supplies) + "." : "No supplies.");
+            var d = new Dialog { Title = $"Bag  ({me.BagUsed}/{me.BagSize} slots)", GridCols = me.BagSize > 96 ? 24 : 16 };
+            d.Lines.Add($"You: {me.MyGear.Describe()}.   Attack {me.Attack}{(me.BlessTurns > 0 ? $" (blessed, {me.BlessTurns} s)" : "")}, defense {me.Defense}.");
+            foreach (var c in Mates) d.Lines.Add($"{c.Name}: {c.Kit.Describe()}");
             d.Lines.Add($"Gold {me.Gold}.   Quiver: {me.Arrows} arrows{(me.HasBow ? ", and a bow" : "")}.   Bags: backpack ({Fighter.BaseBagSlots})"
-                        + string.Concat(me.ExtraBags.Select(b => $" + {BagName(b)} ({b})")) + ".");
-            if (me.Bag.Count == 0) d.Lines.Add("No spare gear in the bag.");
-            foreach (var item in me.Bag.Skip(page * per).Take(per))
+                        + string.Concat(me.ExtraBags.Select(b => $" + {BagName(b)} ({b})"))
+                        + (me.ExtraBags.Count < Fighter.MaxExtraBags ? $".  Room for {Fighter.MaxExtraBags - me.ExtraBags.Count} more." : "."));
+            if (me.HasRecall)
+            {
+                int cd = me.Data.RecallCooldown;
+                d.Grid.Add(new GridCell("Scroll of Return", $"Back to your inn. {(cd > 0 ? $"Ready in {RecallWait}." : "Ready.")} (R)", BagIcons.ScrollIcon(ReturnPurple), 1,
+                    RecallMenu, cd > 0 ? (UnityEngine.Color?)null : (Color)ReturnPurple, cd / (float)RecallCooldownSecs));
+            }
+            foreach (var s in new[] { "potion", "elixir", "fire", "thunder", "frost" })
+            {
+                var (name, info, icon, _, _) = SupplyLook(s);
+                for (int left = Have(s); left > 0; left -= Fighter.StackSize)
+                {
+                    int n = Math.Min(Fighter.StackSize, left);
+                    string key = s;
+                    d.Grid.Add(new GridCell(name, info, icon, n, () => SupplyMenu(key, n)));
+                }
+            }
+            foreach (var g in Fighter.Foods.Concat(Fighter.Gems))
+                for (int left = me.Count(g); left > 0; left -= Fighter.StackSize)
+                {
+                    int n = Math.Min(Fighter.StackSize, left);
+                    string key = g;
+                    d.Grid.Add(new GridCell(Fighter.GoodName(g), GoodInfo(g), GoodIcon(g), n, () => GoodMenu(key, n)));
+                }
+            foreach (var item in me.Bag)
             {
                 var it = item;
                 var now = me.MyGear.Get(it.Slot);
                 bool better = it.UsableBy(me.Class) && it.Power > (now?.Power ?? 0);
-                d.Options.Add(($"{it.Label}{(better ? "   - better than yours!" : "")}", () =>
-                    EquipMenu(it, () => Bag(page), "Back", () => { me.Bag.Remove(it); say($"You leave the {it.Name} behind."); Bag(page); })));
+                d.Grid.Add(new GridCell(it.Name, $"+{it.Power} {it.Stat}{it.ForWhom}{(better ? "   Better than yours!" : "")}   Sells for {it.SellPrice}g.",
+                    GearIcon(it), 1, () => EquipMenu(it, () => Bag(), "Back", () => { me.Bag.Remove(it); say($"You leave the {it.Name} behind."); Bag(); }),
+                    better ? new Color(0.3f, 0.85f, 0.35f) : (Color?)null));
             }
-            if (page + 1 < pages) d.Options.Add(("Next page", () => Bag(page + 1)));
-            if (page > 0) d.Options.Add(("Previous page", () => Bag(page - 1)));
-            if (me.Elixirs > 0 && me.Hp < me.MaxHp) d.Options.Add(("Drink an elixir", () => { say(me.DrinkElixir()); Bag(page); }));
+            while (d.Grid.Count < me.BagSize) d.Grid.Add(new GridCell("Empty slot", "", null));
             d.Options.Add(("Take off gear", TakeOff));
             d.Options.Add(("Close", null));
             show(d);
+        }
+
+        void SupplyMenu(string s, int stack)
+        {
+            var (name, info, _, use, key) = SupplyLook(s);
+            var d = new Dialog { Title = name, Lines = { info, $"You carry {Have(s)}, {Fighter.StackSize} to a bag slot." } };
+            d.Options.Add((use, () => Use?.Invoke(key)));
+            d.Options.Add(("Drop one", () => { Lose(s, 1); say($"You leave a {name.ToLowerInvariant()} behind."); Bag(); }));
+            if (stack > 1) d.Options.Add(($"Drop this stack ({stack})", () => { Lose(s, stack); say($"You leave {stack} of them behind."); Bag(); }));
+            d.Options.Add(("Back", () => Bag()));
+            show(d);
+        }
+
+        void GoodMenu(string g, int stack)
+        {
+            var d = new Dialog { Title = Fighter.GoodName(g), Lines = { GoodInfo(g), $"You carry {me.Count(g)}, {Fighter.StackSize} to a bag slot." } };
+            if (Fighter.IsFood(g)) d.Options.Add(("Eat one", () => say(me.Eat(g, me.Data.Party))));
+            d.Options.Add(("Drop one", () => { me.LoseGood(g, 1); say($"You leave {Fighter.GoodPlural(g, 1)} behind."); Bag(); }));
+            if (stack > 1) d.Options.Add(($"Drop this stack ({stack})", () => { me.LoseGood(g, stack); say($"You leave {Fighter.GoodPlural(g, stack)} behind."); Bag(); }));
+            d.Options.Add(("Back", () => Bag()));
+            show(d);
+        }
+
+        /// <summary>The Scroll of Return in the bag (GamePlay.RecallMenu).</summary>
+        void RecallMenu()
+        {
+            int cd = me.Data.RecallCooldown;
+            var d = new Dialog { Title = "Scroll of Return" };
+            d.Lines.Add("Takes you and your party back to the inn where you last rested. (R)");
+            d.Lines.Add(cd > 0 ? $"Its power returns in {RecallWait}." : "It is ready to read.");
+            d.Lines.Add($"Once read, it needs {RecallCooldownSecs / 60} minutes to recover. It takes up one slot in your bag.");
+            d.Lines.Add("If you drop it, any innkeeper will give you another when you rest.");
+            if (cd == 0) d.Options.Add(("Read it", () => Use?.Invoke("recall")));
+            d.Options.Add(("Drop it", () => { me.HasRecall = false; say("You leave the Scroll of Return behind."); Bag(); }));
+            d.Options.Add(("Back", () => Bag()));
+            show(d);
+        }
+
+        /// <summary>The picture for a piece of gear: its kind from its name, its colour from what it's made of (GameBag.GearIcon).</summary>
+        static UnityEngine.Texture2D GearIcon(GearItem g)
+        {
+            string n = g.Name.ToLowerInvariant();
+            bool Has(string s) => n.Contains(s);
+            Color32 C(int r, int gr, int b) => BagIcons.C(r, gr, b);
+            switch (g.Slot)
+            {
+                case Ware.Weapon:
+                    if (Has("bow"))
+                        return BagIcons.BowIcon(Has("storm") ? C(140, 180, 255) : Has("dragonbone") ? C(225, 215, 190) : Has("elven") ? C(150, 190, 100) : Has("long") ? C(150, 100, 50) : C(135, 90, 50));
+                    if (Has("staff") || Has("stick"))
+                        return BagIcons.StaffIcon(Has("emberheart") ? C(255, 140, 40) : Has("archmage") ? C(255, 90, 60) : Has("crystal") ? C(120, 220, 255) : Has("oak") ? C(110, 200, 90) : C(170, 140, 100));
+                    if (Has("mace") || Has("hammer") || Has("cudgel") || Has("dawnbringer"))
+                        return BagIcons.MaceIcon(Has("dawn") ? C(255, 235, 150) : Has("sun") ? C(250, 200, 70) : Has("holy") ? C(235, 235, 205) : Has("cudgel") ? C(140, 95, 55) : C(165, 165, 175));
+                    if (Has("axe")) return BagIcons.AxeIcon(C(185, 185, 195));
+                    return BagIcons.SwordIcon(Has("titanforged") ? C(255, 150, 70) : Has("ogrebane") ? C(150, 230, 140) : Has("knife") || Has("old") ? C(160, 160, 165) : C(205, 210, 222));
+                case Ware.Armor:
+                    if (Has("robe") || Has("tunic"))
+                        return BagIcons.RobeIcon(Has("frostweave") ? C(170, 215, 250) : Has("silk") ? C(140, 190, 235) : Has("enchanted") ? C(150, 90, 210) : Has("archmage") ? C(55, 65, 170)
+                            : Has("sturdy") ? C(150, 110, 70) : C(165, 150, 115));
+                    return BagIcons.ArmorIcon(Has("dragonscale") ? C(170, 60, 45) : Has("wolfpelt") ? C(200, 200, 205) : Has("sunward") ? C(240, 210, 120) : Has("shadow") ? C(70, 65, 85) : Has("studded") ? C(120, 80, 45) : Has("leather") ? C(155, 105, 60)
+                        : Has("chain") ? C(170, 175, 185) : Has("scale") ? C(110, 160, 145) : Has("plate") ? C(210, 215, 225)
+                        : Has("hauberk") ? C(225, 210, 160) : C(160, 160, 165));
+                default:
+                    return BagIcons.ShieldIcon(Has("wood") ? C(150, 105, 60) : Has("tower") ? C(205, 210, 220) : C(160, 165, 175));
+            }
         }
 
         void TakeOff()

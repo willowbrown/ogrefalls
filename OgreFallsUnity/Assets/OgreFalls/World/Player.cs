@@ -53,6 +53,7 @@ namespace OgreFalls.World
         float swingAt = -10f, attackReady, slainAt = -10f;
         Settings settings = new Settings();
         float stepSound;
+        float secondTick;
         const float MeleeCooldown = 0.6f;
 
         /// <summary>You in a fight: health, level, gold and potions (read from your save; nothing is written back yet).</summary>
@@ -67,7 +68,9 @@ namespace OgreFalls.World
         internal Questbook Quests => quests;
         internal Texture2D MapPicture => mapView.Picture(map);
         internal void Hire(Npc n) => trade.Hire(n);
+        internal Trade Trades => trade;
         internal void ChooseOption(int i) => box.Choose(i);
+        internal void StopTravel() { travel = null; fade = 0f; fadingOut = false; }
 
         public Vector2 GamePosition => pos;
         public float Yaw => yaw;
@@ -109,6 +112,7 @@ namespace OgreFalls.World
             world.Maps.Adopt(Me.Data);
             world.Maps.LiveFlags = Me.Flags;
             trade = new Trade(Me, () => map, Say, box.Show, SaveGame);
+            trade.Use = UseFromBag;
             sea = new Voyages(Me, world.Map, Say, box.Show, Land);
             quests = new Questbook(Me, world.Map, () => map, Say, box.Show) { YouX = () => tileX };
             trade.Quests = quests;
@@ -169,6 +173,7 @@ namespace OgreFalls.World
             life.Party = Me.Data.Party;
             life.ShowDialog = box.Show;
             life.SaveNow = SaveGame;
+            life.Won = WonScreen;
             life.Shove = by => { pos = Slide(pos, by, b => HitsWall(b, BodyRadius)); };
             Explore();
             Say(m.Key == "world" ? "" : m.Name + ".");
@@ -226,6 +231,7 @@ namespace OgreFalls.World
             if (quests.FallsSealed(p)) return;   // Ogre Falls, until every task in the old lands is done
             if (p.Kind == PlaceKind.Town)
             {
+                trade.ForgetHaggling();
                 var town = world.Maps.Get(p.Key);
                 Go(() => Arrive(town, new Vector2(town.StartX, town.StartZ), 0));
             }
@@ -389,6 +395,14 @@ namespace OgreFalls.World
             if (world.BuildCount != builtSeen) Spawn();
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             time += dt;
+            if (Me != null && !Frozen && !IsDead && (secondTick += dt) >= 1f)
+            {
+                secondTick -= 1f;
+                var (healed, note) = Me.Tick(life?.Party);
+                if (healed > 0) life?.FloatAt(pos, "+" + healed, new Color(0.5f, 0.95f, 0.5f));
+                if (note != null) Say(note);
+                if (Me.Data.RecallCooldown > 0) Me.Data.RecallCooldown--;
+            }
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             var pad = Gamepad.current;
@@ -446,6 +460,8 @@ namespace OgreFalls.World
                         if (kb.qKey.wasPressedThisFrame) Say(life?.CastFrost(pos));
                         if (kb.tKey.wasPressedThisFrame) Ability();
                         if (kb.gKey.wasPressedThisFrame) Say(Me.DrinkElixir());
+                        if (kb.hKey.wasPressedThisFrame) Say(Me.Eat(life?.Party));
+                        if (kb.rKey.wasPressedThisFrame) ReadRecall();
                     }
                     if (pad != null && pad.rightShoulder.wasPressedThisFrame) Ability();
                     if (pad != null && pad.leftShoulder.wasPressedThisFrame) Shoot("arrow");
@@ -879,6 +895,38 @@ namespace OgreFalls.World
                 if (d > best) { best = d; dir = k; }
             }
             return Me.ToSave(world.BuiltSeed, map.Key, tileX, tileZ, dir, world.Maps.Deltas());
+        }
+
+        /// <summary>Something used from the bag (Trade.Use): the same as its key.</summary>
+        void UseFromBag(string what)
+        {
+            switch (what)
+            {
+                case "potion": Drink(); break;
+                case "elixir": Say(Me.DrinkElixir()); break;
+                case "fire": Shoot("fire"); break;
+                case "thunder": Say(life?.CastThunder(pos)); break;
+                case "frost": Say(life?.CastFrost(pos)); break;
+                case "recall": ReadRecall(); break;
+            }
+        }
+
+        /// <summary>R: the Scroll of Return takes you (and your companions) back to the inn where you last rested,
+        /// then needs ten minutes of play to recover (GamePlay.ReadRecall).</summary>
+        void ReadRecall()
+        {
+            if (!Me.HasRecall) { Say("You have no Scroll of Return. Rest at an inn and the innkeeper will give you one."); return; }
+            if (Me.Data.RecallCooldown > 0) { Say($"The Scroll of Return is still recovering: ready in {Me.Data.RecallCooldown / 60}:{Me.Data.RecallCooldown % 60:00}."); return; }
+            if (string.IsNullOrEmpty(Me.Data.RecallKey) || !world.Maps.TryGet(Me.Data.RecallKey, out var inn))
+            {
+                Say("The scroll has not been bound to an inn yet. Rest at one first.");
+                return;
+            }
+            if (map == inn && Vector2.Distance(new Vector2(tileX, tileZ), new Vector2(Me.Data.RecallX, Me.Data.RecallZ)) < 3f) { Say("You're already at your inn."); return; }
+            Me.Data.RecallCooldown = Trade.RecallCooldownSecs;
+            Sounds.Play(Snd.Secret);
+            Go(() => Arrive(inn, new Vector2(Me.Data.RecallX, Me.Data.RecallZ), 0));
+            Say("The scroll flares, and you are back at your inn.");
         }
 
         void Drink()

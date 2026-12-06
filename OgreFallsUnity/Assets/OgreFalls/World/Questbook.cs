@@ -297,6 +297,7 @@ namespace OgreFalls.World
 
         Place IslesPort => world.Places.First(p => p.Continent == 2 && p.IsPort);
         Place EastPort => world.Places.First(p => p.Continent == 1 && p.IsPort);
+        public string EastPortName => EastPort.Name;
 
         /// <summary>Your next step: where, why, and whether it's the ferry. Null once the story is done.</summary>
         (Place Where, string Why, bool Ferry)? NextGoal(int continent)

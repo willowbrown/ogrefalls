@@ -10,7 +10,7 @@ namespace OgreFalls.World
     /// or a new one; the save's other parts (companions, food, quests, shop memories) are kept as they were and
     /// written back unchanged.
     /// </summary>
-    sealed class Fighter
+    sealed partial class Fighter
     {
         public PartyClass Class;
         public int Hp, MaxHp, BaseAtk, BaseDef, Level, Xp, XpNext, Gold, Kills;
@@ -23,7 +23,7 @@ namespace OgreFalls.World
         public SaveData Data;
         public bool Dead => Hp <= 0;
 
-        public int Attack => BaseAtk + MyGear.WeaponBonus;
+        public int Attack => BaseAtk + MyGear.WeaponBonus + (BlessTurns > 0 ? BlessBonus : 0);
         public int Defense => BaseDef + MyGear.ArmorBonus + MyGear.ShieldBonus + WardBonus;
         public HashSet<string> Flags => flags ??= new HashSet<string>(Data.Flags);
         HashSet<string> flags;

@@ -259,6 +259,15 @@ namespace OgreFalls.EditorTools
                     bought = player.Me.Potions == potions + 1 && player.Me.Gold < gold;
                     Log($"the store ({title ?? "no menu"}): bought a potion: potions {potions} -> {player.Me.Potions}, gold {gold} -> {player.Me.Gold}");
                     Shot("play-5c-shop");
+                    {
+                        var shopD = player.OpenDialog;
+                        Log(shopD == null ? "no shop box after buying" : $"the keeper: {string.Join(" | ", shopD.Lines)}");
+                        int hg = shopD == null ? -1 : shopD.Options.FindIndex(o => o.Label.StartsWith("Haggle"));
+                        if (hg >= 0) player.ChooseOption(hg);
+                        var after = player.OpenDialog;
+                        haggleOk = hg >= 0 && shopD.Lines.Count >= 2 && after != null && !after.Options.Exists(o => o.Label.StartsWith("Haggle"));
+                        Log($"haggled: {(after == null ? "no box" : after.Lines[after.Lines.Count - 2])}");
+                    }
                     while (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);   // Leave
                     Next(Keys(UnityEngine.InputSystem.Key.B));
                     return;
@@ -272,8 +281,35 @@ namespace OgreFalls.EditorTools
                     if (t < 0.2f) return;
                     var d = player.OpenDialog;
                     bagOpened = d != null && d.Title.StartsWith("Bag");
+                    {
+                        var me = player.Me;
+                        me.Hp = me.MaxHp / 2; int hp0 = me.Hp;
+                        me.Gain("Bread");
+                        int bread = me.Count("Bread");
+                        string ate = me.Eat("Bread", null);
+                        for (int s = 0; s < Fighter.MealSecs; s++) me.Tick(null);
+                        ate_ = me.Count("Bread") == bread - 1 && me.Hp > hp0;
+                        Log($"ate: \"{ate}\" health {hp0} -> {me.Hp}, bread {bread} -> {me.Count("Bread")}");
+                        me.Hp = me.MaxHp;
+                    }
                     Log(d == null ? "B opened nothing" : $"B opened \"{d.Title}\": {string.Join(" | ", d.Lines)}");
                     Shot("play-5d-bag");
+                    if (d != null)
+                    {
+                        var me = player.Me;
+                        var scroll = d.Grid.Find(c => c.Name == "Scroll of Return");
+                        bool gridOk = d.Grid.Count == me.BagSize && d.Grid.Exists(c => c.Name == "Healing potion");
+                        me.Data.RecallCooldown = 0;
+                        scroll?.Act?.Invoke();
+                        var rd = player.OpenDialog;
+                        bool menuOk = rd != null && rd.Title == "Scroll of Return" && rd.Options[0].Label == "Read it";
+                        if (menuOk) player.ChooseOption(0);
+                        recalled = gridOk && scroll != null && menuOk && me.Data.RecallCooldown == Trade.RecallCooldownSecs;
+                        Log($"bag grid: {d.Grid.Count}/{me.BagSize} cells, scroll {scroll != null}, recall menu {menuOk}, cooldown {me.Data.RecallCooldown}");
+                        me.Data.RecallCooldown = 0;
+                        player.Me.Data.RecallCooldown = 0;
+                        player.StopTravel();
+                    }
                     while (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);   // Close
                     var dungeon = world.Map.Places.Find(p => p.Kind == PlaceKind.Dungeon);
                     if (dungeon == null || !player.TravelTo(dungeon.Key + "/L1")) { Finish("no dungeon to go into", 3); return; }
@@ -579,7 +615,8 @@ namespace OgreFalls.EditorTools
                     Log($"Morvanna at phase {isleBoss.Phase}: {life(player).FistsCalled} titan's fists called; your health {player.Me.Hp}/{player.Me.MaxHp}");
                     Shot("play-8d-fists");
                     foreach (var e in map.Enemies.ToArray()) if (e != foe && (e.Awake || e.Def.Key == "firecrystal")) life(player).Wound(e, e.Hp + 5);
-                    if (player.OpenDialog != null) { Log($"\"{player.OpenDialog.Title}\""); player.ChooseOption(0); }
+                    if (player.OpenDialog != null) { wonScreen = player.OpenDialog.Big && player.OpenDialog.Title == "THE EMBER WITCH IS DEFEATED" && player.IsFrozen; Log($"\"{player.OpenDialog.Title}\" (victory screen {wonScreen}, haggle {haggleOk}, ate {ate_})"); player.ChooseOption(0); }
+                    if (player.OpenDialog != null) { Log($"then \"{player.OpenDialog.Title}\""); player.ChooseOption(0); }
                     player.Me.Hp = player.Me.MaxHp;
                     Goto(66);
                     return;
@@ -742,14 +779,14 @@ namespace OgreFalls.EditorTools
                     menus = sheet.Lines.Count > 3 && frozen && !player.IsFrozen;
                     Log($"menus: sheet \"{sheet.Title}\" with {sheet.Lines.Count} lines, first \"{sheet.Lines[0]}\"; paused {frozen}, resumed {!player.IsFrozen}");
                 }
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
         static bool doorOpened, picked, approached;
-        static bool menus, sounds;
+        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled;
         static string talkedTo, said;
         static Item item;
         static Enemy foe;

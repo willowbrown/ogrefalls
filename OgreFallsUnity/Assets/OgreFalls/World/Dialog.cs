@@ -11,9 +11,23 @@ namespace OgreFalls.World
         public string Title = "";
         /// <summary>The world stands still while this is open (the title, pause and death screens).</summary>
         public bool Pauses;
+        /// <summary>A full-screen box with a big title (the victory screens). Esc doesn't close it.</summary>
+        public bool Big;
         public readonly List<string> Lines = new List<string>();
         /// <summary>Each choice and what it does; a null action just closes the box.</summary>
         public readonly List<(string Label, Action Act)> Options = new List<(string, Action)>();
+        /// <summary>The bag's slots, drawn as a grid of icons above the choices (GameBag.cs). Click one to use it.</summary>
+        public readonly List<GridCell> Grid = new List<GridCell>();
+        public int GridCols = 16;
+    }
+
+    /// <summary>One bag slot: what's in it, how many, what clicking it does, and a glow (null: none) or a
+    /// part-filled shade (a scroll still recovering, 0-1).</summary>
+    sealed class GridCell
+    {
+        public string Name, Info; public Texture2D Icon; public int Count; public Action Act; public Color? Glow; public float Shade;
+        public GridCell(string name, string info, Texture2D icon, int count = 1, Action act = null, Color? glow = null, float shade = 0f)
+        { Name = name; Info = info; Icon = icon; Count = count; Act = act; Glow = glow; Shade = shade; }
     }
 
     /// <summary>
@@ -34,7 +48,7 @@ namespace OgreFalls.World
         {
             var d = Open;
             if (d == null) return false;
-            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame)) { Close(); return true; }
+            if (!d.Big && ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame))) { Close(); return true; }
             if (kb != null)
                 for (int i = 0; i < 10 && i < d.Options.Count; i++)
                 {
@@ -63,10 +77,69 @@ namespace OgreFalls.World
             d.Options[i].Act?.Invoke();
         }
 
+
+        /// <summary>The bag's grid: one square per slot, the icon and its count; hovering shows what it is. True if a
+        /// click ran a slot's action (the box may have changed).</summary>
+        bool DrawGrid(Dialog d, float x0, ref float y, float cell, float inner, int fontSize)
+        {
+            GridCell hover = null;
+            var mouse = Event.current.mousePosition;
+            count ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight, fontStyle = FontStyle.Bold };
+            count.fontSize = Mathf.Max(9, Mathf.RoundToInt(cell * 0.32f));
+            for (int i = 0; i < d.Grid.Count; i++)
+            {
+                var c = d.Grid[i];
+                var r = new Rect(x0 + (i % d.GridCols) * (cell + 3f), y + (i / d.GridCols) * (cell + 3f), cell, cell);
+                bool over = r.Contains(mouse);
+                if (over) hover = c;
+                GUI.color = c.Glow is Color g ? new Color(g.r, g.g, g.b, 0.45f) : over ? new Color(0.35f, 0.3f, 0.22f, 1f) : new Color(0.16f, 0.13f, 0.1f, 1f);
+                GUI.DrawTexture(r, Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                if (c.Icon != null) GUI.DrawTexture(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), c.Icon, ScaleMode.ScaleToFit);
+                if (c.Shade > 0f)
+                {
+                    GUI.color = new Color(0f, 0f, 0f, 0.6f);
+                    GUI.DrawTexture(new Rect(r.x, r.y, r.width, r.height * c.Shade), Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                }
+                if (c.Count > 1)
+                {
+                    count.normal.textColor = Color.black;
+                    GUI.Label(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 1), c.Count.ToString(), count);
+                    count.normal.textColor = Color.white;
+                    GUI.Label(new Rect(r.x, r.y, r.width - 3, r.height - 2), c.Count.ToString(), count);
+                }
+                if (c.Act != null && Event.current.type == EventType.MouseDown && Event.current.button == 0 && over)
+                {
+                    Event.current.Use();
+                    Open = null;
+                    c.Act();
+                    return true;
+                }
+            }
+            int rows = (d.Grid.Count + d.GridCols - 1) / d.GridCols;
+            y += rows * (cell + 3f) + 4f;
+            string tip = hover == null ? "Point at a slot to see what's in it; click to use it." : hover.Info == "" ? hover.Name : $"{hover.Name}:  {hover.Info}";
+            float th = line.CalcHeight(new GUIContent(tip), inner);
+            var was = line.normal.textColor;
+            line.normal.textColor = hover == null ? new Color(0.6f, 0.58f, 0.52f) : new Color(1f, 0.88f, 0.55f);
+            GUI.Label(new Rect(x0, y, inner, th), tip, line);
+            line.normal.textColor = was;
+            y += fontSize * 2.6f - 4f;
+            return false;
+        }
+        GUIStyle count;
+
         public void Draw(int fontSize)
         {
             var d = Open;
             if (d == null) return;
+            if (d.Big)
+            {
+                GUI.color = new Color(0f, 0f, 0f, 0.7f);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
             if (title == null)
             {
                 title = new GUIStyle(GUI.skin.label) { fontSize = fontSize + 4, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter, wordWrap = true };
@@ -77,10 +150,18 @@ namespace OgreFalls.World
                 button.padding.left = fontSize;
             }
             float w = Mathf.Min(Screen.width * 0.86f, fontSize * 44f), pad = fontSize;
+            title.fontSize = d.Big ? fontSize * 2 + 8 : fontSize + 4;
             float inner = w - pad * 2f;
             float h = pad + title.CalcHeight(new GUIContent(d.Title), inner) + pad * 0.5f;
             foreach (var l in d.Lines) h += line.CalcHeight(new GUIContent(l), inner) + 2f;
             float bh = fontSize * 1.9f;
+            float cell = 0f; int rows = 0;
+            if (d.Grid.Count > 0)
+            {
+                cell = Mathf.Floor((inner - (d.GridCols - 1) * 3f) / d.GridCols);
+                rows = (d.Grid.Count + d.GridCols - 1) / d.GridCols;
+                h += rows * (cell + 3f) + fontSize * 2.6f;
+            }
             h += pad * 0.5f + d.Options.Count * (bh + 4f) + pad;
             var box = new Rect((Screen.width - w) / 2f, Mathf.Max(8f, (Screen.height - h) / 2f), w, h);
 
@@ -101,6 +182,7 @@ namespace OgreFalls.World
                 GUI.Label(new Rect(box.x + pad, y, inner, lh), l, line);
                 y += lh + 2f;
             }
+            if (d.Grid.Count > 0 && DrawGrid(d, box.x + pad, ref y, cell, inner, fontSize)) return;
             y += pad * 0.5f;
             for (int i = 0; i < d.Options.Count; i++)
             {

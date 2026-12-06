@@ -126,6 +126,8 @@ namespace OgreFalls.World
             if (t > 15f && autoShots == 0) { autoShots = 1; ScreenCapture.CaptureScreenshot("autoshot.png"); }
             else if (t > 16f && autoShots == 1) { autoShots = 2; box.Close(); TravelTo("world"); }
             else if (t > 25f && autoShots == 2) { autoShots = 3; ScreenCapture.CaptureScreenshot("autoshot-world.png"); LogTerrain(); }
+            else if (t > 26f && autoShots == 3) { autoShots = 4; if (Me != null) trade.Bag(); }
+            else if (t > 27.5f && autoShots == 4) { autoShots = 5; ScreenCapture.CaptureScreenshot("autoshot-bag.png"); }
             if (t > 30f) Application.Quit();
         }
         int autoShots;
@@ -138,6 +140,54 @@ namespace OgreFalls.World
                 Debug.Log($"OgreFalls autoshot: terrain {tr.name} at {tr.transform.position}, size {td.size}, enabled {tr.enabled}/{tr.gameObject.activeInHierarchy}, drawInstanced {tr.drawInstanced}, height mid {td.GetHeight(td.heightmapResolution / 2, td.heightmapResolution / 2)}, layers {td.terrainLayers.Length}, material {(m == null ? "none" : m.shader.name + " supported " + m.shader.isSupported + " keywords " + string.Join(",", m.shaderKeywords))}");
             }
             Debug.Log("OgreFalls autoshot: " + Terrain.activeTerrains.Length + " terrains");
+        }
+
+        /// <summary>
+        /// The victory screens (GameUi.WonScreen, IslesWonScreen): after the Ogre King, sail on to the Shattered Isles;
+        /// after the Ember Witch, keep playing. Your game was saved the moment the boss fell.
+        /// </summary>
+        void WonScreen(string boss)
+        {
+            bool witch = boss == "morvanna";
+            var d = new Dialog { Title = witch ? "THE EMBER WITCH IS DEFEATED" : "THE OGRE KING IS SLAIN", Pauses = true, Big = true };
+            if (witch)
+            {
+                d.Lines.Add("The fire in the Titan's Forge burns low, and the titan sleeps on beneath Mount Kharun.");
+                d.Lines.Add("The Shattered Isles are free, and both lands are safe at last.");
+            }
+            else d.Lines.Add("Peace returns to both continents. The bards will sing of this for years.");
+            var party = life?.Party;
+            d.Lines.Add(party == null || party.Count == 0 ? "You did it alone." : "With you stood: " + string.Join(", ", party.Select(c => c.Title)) + ".");
+            d.Lines.Add($"Level {Me.Level}   Gold {Me.Gold}   Foes slain {Me.Kills}");
+            d.Lines.Add(witch ? "Thank you for playing Ogre Falls: The Shattered Isles." : "Among his treasure lies a sea chart, marked with islands no one has ever reached...");
+            if (witch) d.Options.Add(("Keep playing", PlayOn));
+            else d.Options.Add(("Sail on: the Shattered Isles", SailOn));
+            d.Options.Add(("Title screen", TitleScreen));
+            d.Options.Add(("Quit", Quit));
+            box.Show(d);
+        }
+
+        void SailOn()
+        {
+            Sounds.Play(Snd.Secret);
+            var d = new Dialog { Title = "A sea chart" };
+            d.Lines.Add("Among the Ogre King's treasure you find a sea chart, drawn on sealskin. It shows islands far to the east, past reefs no ship from either land has ever crossed: the Shattered Isles.");
+            d.Lines.Add("Scrawled in the corner, in a woman's hand: \"For the ogres' gold. The titan stirs. M.\"");
+            d.Lines.Add("Someone sent the Ogre King his orders. The captain at the docks of the eastern port might be able to read this chart.");
+            d.Lines.Add("Your game has been saved.");
+            d.Options.Add(("Onward", null));
+            box.Show(d);
+        }
+
+        void PlayOn()
+        {
+            Sounds.Play(Snd.Secret);
+            var d = new Dialog { Title = "The Isles are free" };
+            d.Lines.Add("With the Ember Witch gone, the fire in the Titan's Forge burns low, and deep below Mount Kharun the titan sleeps on.");
+            d.Lines.Add("The boats are out on the water again, and every inn on the Isles will want to hear the story.");
+            d.Lines.Add("There's still plenty to do: any tasks left undone, and every land to explore. Your game has been saved.");
+            d.Options.Add(("Onward", null));
+            box.Show(d);
         }
 
         /// <summary>The I key: who you are, what you carry and what you're about (GameUi's character sheet).</summary>

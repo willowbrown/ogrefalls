@@ -19,6 +19,8 @@ namespace OgreFalls.World
         public Action<Dialog> ShowDialog;
         /// <summary>Writes the save now (after a victory, as the raylib game does). Set by the player.</summary>
         public Func<bool> SaveNow;
+        /// <summary>The Ogre King or the Ember Witch has fallen: the player shows the victory screen.</summary>
+        public Action<string> Won;
         /// <summary>Which way you face (game coordinates): "behind you" for the Wraith Lord.</summary>
         public Vector2 YouFacing = Vector2.up;
 
@@ -260,6 +262,7 @@ namespace OgreFalls.World
                 case "ogreking":
                     Me.Flags.Add("chart");
                     bool saved = SaveNow?.Invoke() ?? false;
+                    if (Won != null) { Won("ogreking"); return true; }
                     Show("Victory!", "The Ogre King is dead, and the ogres scatter into the hills. The land is safe at last.",
                         "Among his treasure you find a sea chart, drawn on sealskin. It shows islands far to the east, past reefs no ship has ever crossed: the Shattered Isles.",
                         "Scrawled in the corner, in a woman's hand: \"For the ogres' gold. The titan stirs. M.\"",
@@ -269,6 +272,7 @@ namespace OgreFalls.World
                 case "morvanna":
                 {
                     bool ok = SaveNow?.Invoke() ?? false;
+                    if (Won != null) { Won("morvanna"); return true; }
                     Show("The Isles are free",
                         "With the Ember Witch gone, the fire in the Titan's Forge burns low, and deep below Mount Kharun the titan sleeps on.",
                         "The boats are out on the water again, and every inn on the Isles will want to hear the story.",

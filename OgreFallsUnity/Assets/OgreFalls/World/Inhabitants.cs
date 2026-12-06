@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Num = System.Numerics;
@@ -519,6 +520,7 @@ namespace OgreFalls.World
                 if (!BossReward(e)) told += $" With the {e.Name} dead, {map.Place?.Name ?? "this place"} falls quiet.";
             }
             say(level != null ? told + " " + level : told);
+            if (FoeGem(e) is string gem) say(gem);
             if (e.Def.Key == "firecrystal") BossReward(e);   // its own news, after the kill's
             Killed?.Invoke(e);
         }
@@ -551,6 +553,60 @@ namespace OgreFalls.World
         }
 
         /// <summary>Picks up whatever lies on a square: gold, potions, arrows and scrolls are counted (gear and the bag aren't ported yet).</summary>
+        /// <summary>For the player: a floating number over you (a meal's healing).</summary>
+        public void FloatAt(Vector2 at, string text, Color c) => Float(at, 1.05f, text, c);
+
+        /// <summary>A chest (GamePlay.OpenChest): gold, and now and then supplies, food, a gem or a piece of gear.</summary>
+        string OpenChest()
+        {
+            int tier = Mathf.Max(1, map.Tier);
+            var found = new List<string>();
+            int g = rng.Next(10, 31) * tier;
+            Me.Gold += g;
+            found.Add($"{g} gold");
+            void Stack(ref int have, string what)
+            {
+                if (Me.Fits(have)) { have++; found.Add(what); }
+                else found.Add($"{what}, but your bag is full so you leave it");
+            }
+            if (rng.NextDouble() < 0.35) Stack(ref Me.Potions, "a healing potion");
+            if (rng.NextDouble() < 0.2)
+            {
+                int took = Mathf.Min(8, Fighter.QuiverSize - Me.Arrows);
+                Me.Arrows += took;
+                found.Add(took == 8 ? "8 arrows" : took > 0 ? $"{took} arrows (your quiver is now full)" : "8 arrows, but your quiver is full so you leave them");
+            }
+            if (rng.NextDouble() < 0.15) Stack(ref Me.FireScrolls, "a fire scroll");
+            if (rng.NextDouble() < 0.1) Stack(ref Me.ThunderScrolls, "a thunder scroll");
+            if (rng.NextDouble() < 0.07) Stack(ref Me.Elixirs, "an elixir");
+            if (rng.NextDouble() < 0.3) found.Add(Me.FindGood(Fighter.RandomFood(rng), rng.Next(1, 3)));
+            if (rng.NextDouble() < 0.25) found.Add(Me.FindGood(Fighter.RandomGem(tier, rng)));
+            if (rng.NextDouble() < 0.2 && map.Place != null)
+            {
+                var pool = Shops.Stock(BuildingKind.Weapons, map.Place).Concat(Shops.Stock(BuildingKind.Armor, map.Place))
+                    .Concat(Shops.Stock(BuildingKind.Magic, map.Place).Where(s => s.Ware == Ware.Weapon)).ToList();
+                if (pool.Count > 0)
+                {
+                    var gear = GearItem.From(pool[rng.Next(pool.Count)]);
+                    if (Me.BagFree > 0) { Me.Bag.Add(gear); found.Add($"a {gear.Name} (in your bag)"); }
+                    else found.Add($"a {gear.Name}, but your bag is full so you leave it");
+                }
+            }
+            if (found.Count >= 3) Sounds.Play(Snd.Treasure, 0.6f, 0f);   // a good haul
+            return $"You open the chest: {string.Join(", ", found)}.";
+        }
+
+        /// <summary>Now and then a fallen foe had a gem on it; a boss always does, and a good one (GameGoods.FoeGem).</summary>
+        string FoeGem(Enemy e)
+        {
+            bool boss = e.Has(Trait.Boss);
+            if (!boss && rng.NextDouble() >= 0.06) return null;
+            var gem = Fighter.RandomGem(Mathf.Max(1, map.Tier) + (boss ? 2 : 0), rng);
+            if (Me.Gain(gem) > 0) { Sounds.Play(Snd.Treasure, 0.5f, 0f); return $"The {e.Name} was carrying {Fighter.GoodPlural(gem, 1)}!"; }
+            return $"The {e.Name} had {Fighter.GoodPlural(gem, 1)}, but your bag is full.";
+        }
+
+        /// <summary>Picks up whatever lies on this square.</summary>
         public void PickUp(int x, int z)
         {
             for (int i = things.Count - 1; i >= 0; i--)
@@ -570,12 +626,8 @@ namespace OgreFalls.World
                     case ItemKind.FireScroll: if (Me != null) Me.FireScrolls++; say("You find a fire scroll."); break;
                     case ItemKind.Seal: say("You have the Captain's Seal!"); break;
                     case ItemKind.Chest:
-                    {
-                        int g = rng.Next(10, 31) * Mathf.Max(1, map.Tier);
-                        if (Me != null) Me.Gold += g;
-                        say($"You open the chest and find {g} gold.");
+                        if (Me != null) say(OpenChest());
                         break;
-                    }
                 }
             }
         }
