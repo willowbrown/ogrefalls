@@ -433,6 +433,13 @@ only checked in a build).
 - Screen-space ambient occlusion: add it to `OgreFallsURP_Renderer` (Add Renderer Feature › Screen Space Ambient Occlusion).
 - Ogre Falls itself (the waterfall), and the town/cave/dungeon models are small and simple, as in the raylib game.
 
+## Builds
+
+**OgreFalls › Build Players** (or `-executeMethod OgreFalls.EditorTools.BuildPlayers.Run` in batch mode) builds the
+Windows player into `Builds/Windows/` and, if Unity's Mac Build Support module is installed, the Mac one into
+`Builds/Mac/`. Builds aren't kept in git; previews go on GitHub Releases as pre-releases beside 6.0.1, zipped.
+The game shares `save.json` and `settings.json` with the raylib version.
+
 ## What's left, in order
 
 1. **World on screen:** the "look: still to do" list, death animations, and Ogre Falls' waterfall.
@@ -445,5 +452,5 @@ only checked in a build).
 5. **Voices:** `System.Speech` is Windows-only. Pick pre-recorded clips or a cross-platform TTS plugin.
 6. **Co-op:** `Net.cs` / `GameNet.cs` (TCP 7777) can keep their sockets, but switch System.Text.Json to Newtonsoft.
    A Unity build won't play co-op with 6.0.1.
-7. **Builds:** Windows and macOS players are built with **OgreFalls › Build Players** (see below); an installer like
+7. **Builds:** Windows and macOS players are built with **OgreFalls › Build Players** (see Builds, above); an installer like
    6.0.1's Inno Setup one is still to do.

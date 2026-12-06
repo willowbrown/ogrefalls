@@ -108,8 +108,15 @@ namespace OgreFalls.EditorTools
             }
         }
 
-        static void MakeMaterials()
+        /// <summary>
+        /// Materials kept in Resources so their shaders ship in builds. The game makes its URP Lit materials in code
+        /// (Shader.Find), so three Lit ones (plain, glowing, bumpy) keep Lit and the variants it uses.
+        /// </summary>
+        internal static void MakeMaterials()
         {
+            Mat("Lit", "Universal Render Pipeline/Lit", null);
+            Mat("LitGlow", "Universal Render Pipeline/Lit", m => { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.red); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; });
+            Mat("LitBumpy", "Universal Render Pipeline/Lit", m => { m.EnableKeyword("_NORMALMAP"); m.SetTexture("_BumpMap", Texture2D.normalTexture); });
             Mat("Water", "OgreFalls/Water", null);
             Mat("Terrain", "Universal Render Pipeline/Terrain/Lit", null);
             Mat("Sky", "Skybox/Procedural", m =>

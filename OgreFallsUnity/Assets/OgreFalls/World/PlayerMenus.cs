@@ -33,7 +33,7 @@ namespace OgreFalls.World
             titleShown = true;
             var d = new Dialog { Title = "Ogre Falls", Pauses = true };
             d.Lines.Add("A world of towns, caves and dungeons, and an Ogre King to bring down.");
-            d.Lines.Add("Unity preview: some of the raylib game is still to come (voices, co-op).");
+            d.Lines.Add("Unity preview: spoken voices and co-op are still to come.");
             if (Storage.HasSave) d.Options.Add(("Continue your adventure", null));
             d.Options.Add(("New adventure", ChooseClass));
             d.Options.Add(("Controls", () => ShowControls(TitleScreen)));
@@ -112,6 +112,19 @@ namespace OgreFalls.World
             Application.Quit();
 #endif
         }
+
+        /// <summary>
+        /// Started with -autoshot (for checking a build): after 15 s, a picture of the title screen goes to the
+        /// game's data folder as autoshot.png, and after 30 s the game quits. Nothing is saved.
+        /// </summary>
+        void AutoShot()
+        {
+            if (!System.Environment.GetCommandLineArgs().Contains("-autoshot")) return;
+            float t = Time.realtimeSinceStartup;
+            if (t > 15f && !autoShotTaken) { autoShotTaken = true; ScreenCapture.CaptureScreenshot("autoshot.png"); }
+            if (t > 30f) Application.Quit();
+        }
+        bool autoShotTaken;
 
         /// <summary>The I key: who you are, what you carry and what you're about (GameUi's character sheet).</summary>
         Dialog CharacterSheet()

@@ -393,6 +393,7 @@ namespace OgreFalls.World
             var mouse = Mouse.current;
             var pad = Gamepad.current;
             Sounds.Update();
+            AutoShot();
 
             if (kb != null && kb.f1Key.wasPressedThisFrame) SetFlying(!flying);
             if (kb != null && kb.f12Key.wasPressedThisFrame) Screenshot();
