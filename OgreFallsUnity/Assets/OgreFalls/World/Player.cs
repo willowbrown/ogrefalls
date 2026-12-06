@@ -80,6 +80,8 @@ namespace OgreFalls.World
 
         void Start()
         {
+            var startArgs = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(startArgs, "-autoshot") >= 0 || System.Array.IndexOf(startArgs, "-coopshot") >= 0) Storage.Off = true;   // check runs write nothing of yours
             if (world == null) world = FindAnyObjectByType<WorldBuilder>();
             if (cam == null) cam = Camera.main;
             settings = Storage.LoadSettings();
@@ -177,6 +179,8 @@ namespace OgreFalls.World
             life.SaveNow = SaveGame;
             life.Won = WonScreen;
             life.Shove = by => { pos = Slide(pos, by, b => HitsWall(b, BodyRadius)); };
+            if (hosting) { life.Floated = NoteFloat; BringGuestAlong(); }
+            if (guest) life.Puppet = true;
             Explore();
             Say(m.Key == "world" ? "" : m.Name + ".");
         }
@@ -395,13 +399,16 @@ namespace OgreFalls.World
             if (world.BuildCount != builtSeen) Spawn();
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             time += dt;
-            if (Me != null && !Frozen && !IsDead && (secondTick += dt) >= 1f)
+            NetUpdate(dt);
+            if (Me == null) return;
+            if (Me != null && !Frozen && !IsDead && !guest && (secondTick += dt) >= 1f)
             {
                 secondTick -= 1f;
                 var (healed, note) = Me.Tick(life?.Party);
                 if (healed > 0) life?.FloatAt(pos, "+" + healed, new Color(0.5f, 0.95f, 0.5f));
                 if (note != null) Say(note);
                 if (Me.Data.RecallCooldown > 0) Me.Data.RecallCooldown--;
+                GuestSecond();
             }
             var kb = Keyboard.current;
             var mouse = Mouse.current;
@@ -427,10 +434,11 @@ namespace OgreFalls.World
             if (flying) { figure?.Animate(0f, dt); return; }
 
             if (PadListen(kb, pad)) return;
+            if (Prompting) { SetCursor(false); return; }
             bool wasOpen = box.Open != null;
             bool menu = box.Input(kb, pad);
-            if (!wasOpen && !menu && !IsDead && !Travelling && ((kb != null && kb.escapeKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Menu))) PauseMenu();
-            if (box.Open == null && !titleShown && !Application.isBatchMode) TitleScreen();
+            if (!wasOpen && !menu && !IsDead && !Travelling && ((kb != null && kb.escapeKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Menu))) { if (guest) GuestPauseMenu(); else PauseMenu(); }
+            if (box.Open == null && !titleShown && !Application.isBatchMode && !guest && connectTask == null) TitleScreen();
             UpdateMouseLock(kb, mouse);
             if (box.Open != null) SetCursor(false);
             UpdateFade(dt);
@@ -440,7 +448,12 @@ namespace OgreFalls.World
                 HandleMouse(mouse);
                 TurnKeys(kb, pad, dt);
                 if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
-                if (!IsDead)
+                if (guest)
+                {
+                    if (!meFallen) Movement(kb, pad, dt);
+                    GuestKeys(kb, mouse, pad);
+                }
+                else if (!IsDead)
                 {
                     Movement(kb, pad, dt);
                     bool use = (kb != null && kb.eKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Use);
@@ -724,6 +737,7 @@ namespace OgreFalls.World
         /// <summary>Stepping onto a square: a town, cave or dungeon takes you in; a gate or stairs take you on.</summary>
         void OnEnterTile()
         {
+            if (guest) { Explore(); return; }   // the host decides what your steps do
             life?.PickUp(tileX, tileZ);
             if (map.Get(tileX, tileZ) is Tile.TrapHidden or Tile.TrapShown) TriggerTrap();
             SpotTraps();
@@ -897,7 +911,16 @@ namespace OgreFalls.World
         /// Writes your save (Game.SaveGame): you, what you carry, where you stand and what changed on every map. The
         /// same save.json the raylib game reads, so either version can carry on from it.
         /// </summary>
-        bool SaveGame() => Storage.Save(MakeSave());
+        bool SaveGame()
+        {
+            if (guest) return false;   // only the host's game is saved
+            if (guestMate == null) return Storage.Save(MakeSave());
+            var party = Me.Data.Party;
+            int at = party?.IndexOf(guestMate) ?? -1;
+            if (at >= 0) party.RemoveAt(at);   // a friend isn't kept in your save
+            try { return Storage.Save(MakeSave()); }
+            finally { if (at >= 0) party.Insert(Mathf.Min(at, party.Count), guestMate); }
+        }
 
         /// <summary>What a save written now would hold (for SaveGame, and the tests).</summary>
         internal SaveData MakeSave()
@@ -973,6 +996,7 @@ namespace OgreFalls.World
         void Say(string text)
         {
             if (text == null) return;
+            NoteForGuest(text);
             message = text;
             messageUntil = time + Mathf.Clamp(text.Length * 0.06f, 5f, 9f);
         }
@@ -988,6 +1012,7 @@ namespace OgreFalls.World
 
         void OnGUI()
         {
+            DrawPrompt();
             if (map == null) return;
             if (style == null)
             {

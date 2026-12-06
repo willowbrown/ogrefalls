@@ -86,6 +86,8 @@ namespace OgreFalls.World
         public static bool Broken => broken;
         public static int Made => made;
         public static string LastWho = "", LastText = "";
+        /// <summary>Everything said, for the co-op host to pass on to its friend.</summary>
+        public static System.Action<string, string, float, bool> Spoken;
 
         /// <summary>Whether a boss is speaking (or about to): battle cries wait their turn rather than cut it off.</summary>
         public static bool BossTalking => importantPending || (source != null && currentImportant && source.isPlaying);
@@ -94,6 +96,7 @@ namespace OgreFalls.World
         public static void Speak(string text, string who, float volume = 1f, bool important = true)
         {
             LastWho = who; LastText = text;
+            Spoken?.Invoke(text, who, volume, important);
             if (Off || broken || string.IsNullOrWhiteSpace(text)) return;
             if (!important && BossTalking) return;
             if (worker == null)

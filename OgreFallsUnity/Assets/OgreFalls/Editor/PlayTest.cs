@@ -38,6 +38,7 @@ namespace OgreFalls.EditorTools
         }
 
         static int step, offTiles;
+        static NetLink fakeLink; static NetSnap coopSnap; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
         static float began;
         static float stepStart;
         static Keyboard kb;
@@ -960,8 +961,64 @@ namespace OgreFalls.EditorTools
                     Voice.Off = true;
                     Goto(101);
                     return;
-                case 101:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                case 101:   // co-op: a pretend friend joins over the network (this machine), walks, swings, and leaves
+                {
+                    var pty = player.Me.Data.Party;
+                    if (pty != null && pty.Count >= Party.MaxSize) pty.RemoveAt(pty.Count - 1);   // room for the friend
+                    player.StartHosting(quiet: true);
+                    fakeLink = new NetLink(new System.Net.Sockets.TcpClient("127.0.0.1", NetLink.Port));
+                    fakeLink.Send(new NetMsg { T = "hello", Hello = new NetHello { Version = NetLink.Version, Name = "Tester", Class = PartyClass.Archer } });
+                    Goto(102);
+                    return;
+                }
+                case 102:
+                {
+                    while (fakeLink.TryReceive(out var msg))
+                    {
+                        if (msg.T == "welcome") coopWelcomed = true;
+                        if (msg.T == "snap" && msg.Snap != null) coopSnap = msg.Snap;
+                    }
+                    if ((coopSnap == null || player.GuestMate == null) && t < 10f) return;
+                    var g = player.GuestMate;
+                    var me = coopSnap?.Party.Find(m => m.Remote);
+                    coopJoined = coopWelcomed && g != null && me != null && me.Name == "Tester" && coopSnap.Seed == world.BuiltSeed;
+                    Log($"co-op: welcomed {coopWelcomed}, in the party {g != null}, snapshot {coopSnap != null} ({coopSnap?.Party.Count} in party, {coopSnap?.Enemies.Count} foes, map {coopSnap?.MapKey})");
+                    if (g != null && coopSnap != null)
+                    {
+                        coopFrom = new Vector2(g.To.X, g.To.Y);
+                        var to = coopFrom;
+                        foreach (var d in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
+                            if (world.Current.Walkable(Mathf.RoundToInt(coopFrom.x + d.x * 0.4f), Mathf.RoundToInt(coopFrom.y + d.y * 0.4f))) { to = coopFrom + d * 0.4f; break; }
+                        coopTo = to;
+                        fakeLink.Send(new NetMsg { T = "cmd", Cmd = new NetCmd { Kind = "state", X = to.x, Z = to.y, Yaw = 0f, Warp = coopSnap.Warp } });
+                        fakeLink.Send(new NetMsg { T = "cmd", Cmd = new NetCmd { Kind = "melee", Yaw = 0f } });
+                    }
+                    Goto(103);
+                    return;
+                }
+                case 103:
+                {
+                    while (fakeLink.TryReceive(out var msg)) if (msg.T == "snap" && msg.Snap != null) coopSnap = msg.Snap;
+                    if (t < 1f) return;
+                    var g = player.GuestMate;
+                    coopMoved = g != null && Vector2.Distance(new Vector2(g.To.X, g.To.Y), coopTo) < 0.05f && coopTo != coopFrom;
+                    var me = coopSnap?.Party.Find(m => m.Remote);
+                    Log($"co-op: the friend walked {coopFrom} -> {(g == null ? "?" : new Vector2(g.To.X, g.To.Y).ToString())} (asked {coopTo}); the next snapshot has them at ({me?.X}, {me?.Z})");
+                    fakeLink.Send(new NetMsg { T = "bye" });
+                    Goto(104);
+                    return;
+                }
+                case 104:
+                    if (player.GuestMate != null && t < 3f) return;
+                    coopLeft = player.GuestMate == null && !(player.Me.Data.Party?.Exists(c => c.Remote) ?? false);
+                    Log($"co-op: the friend left cleanly {coopLeft}");
+                    fakeLink.Dispose();
+                    player.StopHosting();
+                    coopOk = coopJoined && coopMoved && coopLeft;
+                    Goto(105);
+                    return;
+                case 105:
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, co-op {coopOk}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && coopOk && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }

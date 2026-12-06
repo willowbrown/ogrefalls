@@ -33,9 +33,9 @@ namespace OgreFalls.World
             titleShown = true;
             var d = new Dialog { Title = "Ogre Falls", Pauses = true };
             d.Lines.Add("A world of towns, caves and dungeons, and an Ogre King to bring down.");
-            d.Lines.Add("Unity preview: spoken voices and co-op are still to come.");
             if (Storage.HasSave) d.Options.Add(("Continue your adventure", null));
             d.Options.Add(("New adventure", ChooseClass));
+            d.Options.Add(("Join a friend's game", JoinPrompt));
             d.Options.Add(("Controls", () => ShowControls(TitleScreen)));
             d.Options.Add(("Quit", Quit));
             box.Show(d);
@@ -71,7 +71,8 @@ namespace OgreFalls.World
             d.Options.Add(("Controls", () => ShowControls(PauseMenu)));
             d.Options.Add(($"Display: {DisplayModeName} (F11 to switch)", () => { ToggleFullscreen(); PauseMenu(); }));
             d.Options.Add(("Controller buttons", () => ControllerPage()));
-            d.Options.Add(("Title screen", () => { SaveGame(); TitleScreen(); }));
+            d.Options.Add(hosting ? ("Stop hosting co-op", () => { StopHosting(); Say("You are no longer hosting."); }) : ("Host co-op (a friend joins your party)", () => StartHosting()));
+            d.Options.Add(("Title screen", () => { SaveGame(); NetShutdown(); TitleScreen(); }));
             d.Options.Add(("Save and quit", () => { SaveGame(); Quit(); }));
             box.Show(d);
         }
@@ -122,6 +123,7 @@ namespace OgreFalls.World
         /// </summary>
         void AutoShot()
         {
+            if (CoopShot()) return;
             if (!System.Environment.GetCommandLineArgs().Contains("-autoshot")) return;
             float t = Time.realtimeSinceStartup;
             Storage.Off = true;
@@ -133,6 +135,24 @@ namespace OgreFalls.World
             if (t > 30f) Application.Quit();
         }
         int autoShots;
+
+        /// <summary>Started with -coopshot (with -host or -join, for checking co-op between two copies): nothing is saved; at
+        /// 30 s a picture goes to coopshot-host.png or coopshot-guest.png and what each side sees is logged; at 40 s it quits.</summary>
+        bool CoopShot()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            if (!args.Contains("-coopshot")) return false;
+            float t = Time.realtimeSinceStartup;
+            if (!guest) Storage.Off = true; else storageWasOff = true;
+            if (t > 30f && autoShots == 0)
+            {
+                autoShots = 1;
+                ScreenCapture.CaptureScreenshot(guest ? "coopshot-guest.png" : "coopshot-host.png");
+                Debug.Log($"OgreFalls coopshot: {(guest ? "guest" : hosting ? "host" : "neither")} on {map?.Key} at {pos}, joined {joined}, snapshots {snapsTaken}, party {string.Join(", ", (Me?.Data.Party ?? new System.Collections.Generic.List<Companion>()).Select(c => $"{c.Name} the {c.Class} ({c.To.X:0.0}, {c.To.Y:0.0}){(c.Remote ? " (remote)" : "")}"))}, foes shown {life?.FoeCount}");
+            }
+            if (t > 40f) Application.Quit();
+            return true;
+        }
 
         static void LogTerrain()
         {

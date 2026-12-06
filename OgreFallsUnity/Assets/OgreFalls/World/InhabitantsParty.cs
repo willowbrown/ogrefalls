@@ -30,7 +30,7 @@ namespace OgreFalls.World
             for (int i = mates.Count - 1; i >= 0; i--)
                 if (!party.Contains(mates[i].C)) { DropFigure(mates[i]); mates.RemoveAt(i); }
             foreach (var c in party)
-                if (!c.Remote && mates.Find(m => m.C == c) == null) mates.Add(new Mate { C = c });
+                if (mates.Find(m => m.C == c) == null) mates.Add(new Mate { C = c });
         }
 
         void DropFigure(Mate m)
@@ -65,6 +65,15 @@ namespace OgreFalls.World
             {
                 var c = m.C;
                 if (!mates.Contains(m)) continue;
+                if (c.Remote || Puppet)   // a co-op friend on the host, or anyone on the friend's screen: placed by the network
+                {
+                    c.From = c.To;
+                    if (Puppet) c.To = N(Glide(V(c.To), V(c.NetGoal), dt));
+                    c.X = Mathf.RoundToInt(c.To.X); c.Z = Mathf.RoundToInt(c.To.Y);
+                    m.Placed = true;
+                    ShowMate(m, you, dt);
+                    continue;
+                }
                 c.From = c.To;
                 c.ActCd -= dt;
                 var pos = V(c.To);

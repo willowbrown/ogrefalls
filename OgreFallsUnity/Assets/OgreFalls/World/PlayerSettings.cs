@@ -20,7 +20,7 @@ namespace OgreFalls.World
         void StartDisplay()
         {
             pads.Load();
-            if (Application.isBatchMode || Application.isEditor || System.Environment.GetCommandLineArgs().Contains("-autoshot")) return;
+            if (Application.isBatchMode || Application.isEditor || System.Environment.GetCommandLineArgs().Contains("-autoshot") || System.Environment.GetCommandLineArgs().Contains("-coopshot")) return;
             SetFullscreen(settings.Fullscreen, save: false);
         }
 

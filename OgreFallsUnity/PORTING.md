@@ -115,7 +115,7 @@ hold it and push the right stick to zoom smoothly.
 speed, a 90° turn, the jump height, and a 12-second walk that must never end up on a tile you can't walk on.
 
 Not yet:
-- No held weapons and no remapping of controller buttons.
+- No held weapons. (Controller buttons can be changed under Controller buttons in the pause menu.)
 
 ## Towns, buildings, caves and dungeons (first pass, done)
 
@@ -431,7 +431,7 @@ only checked in a build).
   from ambientCG or Poly Haven would drop straight in).
 - Leaf cards instead of solid crowns, and wind on trees and grass.
 - Screen-space ambient occlusion: add it to `OgreFallsURP_Renderer` (Add Renderer Feature › Screen Space Ambient Occlusion).
-- Ogre Falls itself (the waterfall), and the town/cave/dungeon models are small and simple, as in the raylib game.
+- The town/cave/dungeon models are small and simple, as in the raylib game.
 
 ## Builds
 
@@ -440,17 +440,27 @@ Windows player into `Builds/Windows/` and, if Unity's Mac Build Support module i
 `Builds/Mac/`. Builds aren't kept in git; previews go on GitHub Releases as pre-releases beside 6.0.1, zipped.
 The game shares `save.json` and `settings.json` with the raylib version.
 
-## What's left, in order
 
-1. **World on screen:** the "look: still to do" list, death animations, and Ogre Falls' waterfall.
-2. **Player:** held weapons, the Controller page for remapping buttons, and window and fullscreen settings
-   (`GameWindow`).
-3. **Odds and ends of the raylib game:** haggling and the keepers' chatter (`ShopTalk`), food and gems (`GameGoods`),
-   the Scroll of Return, the bag's grid of icons, the victory screen after the Ogre King and the closing story after
-   Morvanna.
-4. **Characters:** `Voxel` (the classic figures), and fighting moves beyond the one attack clip.
-5. **Voices:** `System.Speech` is Windows-only. Pick pre-recorded clips or a cross-platform TTS plugin.
-6. **Co-op:** `Net.cs` / `GameNet.cs` (TCP 7777) can keep their sockets, but switch System.Text.Json to Newtonsoft.
-   A Unity build won't play co-op with 6.0.1.
-7. **Builds:** Windows and macOS players are built with **OgreFalls › Build Players** (see Builds, above); an installer like
-   6.0.1's Inno Setup one is still to do.
+## Co-op
+
+`Core/Net.cs` is `GameNet.cs`'s wire format (one JSON message per line over TCP, port 7777, protocol version 4) with
+Newtonsoft in place of System.Text.Json; `World/PlayerNet.cs` is the host and the friend, `World/InhabitantsNet.cs`
+the world's side (foes shown as puppets on the friend's screen, the friend's swings, arrows, bolts and heals on the
+host's). The host picks **Host co-op** in the pause menu; the friend picks **Join a friend's game** on the title screen.
+The friend's game builds the same world from the host's seed and then follows the host's snapshots ten times a
+second; only the host's game is saved (the friend's save is switched off while joined, and a friend is never written
+into the host's save). Not yet: buying from a Unity host's shops as the friend (the leader buys for them), and the
+host's thrown shots and spell flashes aren't sent. The messages are the raylib game's, so Unity and 6.0.1 should play
+together, but only Unity-to-Unity has been checked.
+
+**Checking it:** the play test joins a pretend friend over this machine's network and checks they walk and leave.
+For two real copies: `OgreFalls.exe -coopshot -host` and `OgreFalls.exe -coopshot -join 127.0.0.1 Tester Mage`. Each
+writes nothing of yours, saves a picture (`coopshot-host.png` / `coopshot-guest.png` in `OgreFalls_Data`) and what it
+sees to its log at 30 s, and quits at 40 s.
+
+## What's left
+
+1. **Look:** the "look: still to do" list above, and held weapons.
+2. **Characters:** `Voxel` (the classic figures), and fighting moves beyond the one attack clip.
+3. **Co-op:** shops for the friend, shots and flashes in the snapshot, and a check against 6.0.1.
+4. **Mac:** the build, the voices (`say`) and co-op haven't been tried on a Mac yet.

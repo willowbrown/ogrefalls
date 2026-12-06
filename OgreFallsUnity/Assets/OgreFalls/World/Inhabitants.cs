@@ -120,13 +120,11 @@ namespace OgreFalls.World
         {
             time += dt;
             UpdatePeople(dt, you);
-            UpdateFoes(dt, you);
+            if (Puppet) UpdatePuppetFoes(dt, you); else UpdateFoes(dt, you);
             UpdateThings(you);
             UpdateShots(dt, you);
             UpdateParty(dt, you);
-            EnsureGnasher();
-            UpdateBurns(dt, you);
-            UpdateFists(you);
+            if (!Puppet) { EnsureGnasher(); UpdateBurns(dt, you); UpdateFists(you); }
             UpdateFalls(dt);
         }
 
@@ -441,6 +439,7 @@ namespace OgreFalls.World
 
         void Float(Vector2 game, float above, string text, Color c)
         {
+            Floated?.Invoke(new Vector3(game.x, above, game.y), text, c);
             Floats.Add((GameSpace.ToUnity(game, shape.WalkHeight(game.x, game.y) + above), text, c, time));
             if (Floats.Count > 24) Floats.RemoveAt(0);
         }
