@@ -1,0 +1,23 @@
+# .NET / Visual Studio
+.vs/
+bin/
+obj/
+*.user
+
+# Release builds (kept on GitHub Releases, not in the repo)
+publish/*
+!publish/OgreFallsSetup.iss
+!publish/icon.png
+publish-mac/
+
+# Unity
+OgreFallsUnity/[Ll]ibrary/
+OgreFallsUnity/[Tt]emp/
+OgreFallsUnity/[Oo]bj/
+OgreFallsUnity/[Bb]uild/
+OgreFallsUnity/[Bb]uilds/
+OgreFallsUnity/[Ll]ogs/
+OgreFallsUnity/[Uu]ser[Ss]ettings/
+OgreFallsUnity/*.csproj
+OgreFallsUnity/*.sln
+OgreFallsUnity/.vs/
