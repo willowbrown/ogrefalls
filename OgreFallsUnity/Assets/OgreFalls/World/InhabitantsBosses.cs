@@ -95,6 +95,9 @@ namespace OgreFalls.World
         internal Enemy Bring(string key, Vector2 at) => Add(Bestiary.Defs[key], at, 0);
         internal void Wound(Enemy e, int dmg) { var f = foes.Find(o => o.E == e); if (f != null) HurtFoe(f, dmg, Color.white); }
         internal bool Spoke(Enemy e) => bossSpoke.Contains(e);
+        internal Enemy SummonGnasher() { gnasherChecked = false; EnsureGnasher(); return map.Enemies.Find(e => e.Def.Key == "oldgnasher"); }
+        internal bool IsSubmerged(Enemy e) => Submerged(e);
+        internal void ChillAt(Vector2 you, float secs) => Chill(you, secs);
 
         /// <summary>How much faster a boss moves and strikes right now: furious, and lunging.</summary>
         float BossHaste(Enemy e) => (e.Phase >= 1 ? 1.2f : 1f) * (time < e.LungeUntil ? 2.3f : 1f);

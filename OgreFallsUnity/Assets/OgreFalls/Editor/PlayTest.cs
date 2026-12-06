@@ -779,14 +779,146 @@ namespace OgreFalls.EditorTools
                     menus = sheet.Lines.Count > 3 && frozen && !player.IsFrozen;
                     Log($"menus: sheet \"{sheet.Title}\" with {sheet.Lines.Count} lines, first \"{sheet.Lines[0]}\"; paused {frozen}, resumed {!player.IsFrozen}");
                 }
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Goto(90);
+                    return;
+                case 90:   // the chill: walk a second as you are, then a second chilled, from the same spot
+                {
+                    if (t < 0.3f) return;
+                    if (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);
+                    player.TravelTo("world");
+                    var w = world.Current;
+                    var st = w.Places.Find(p => p.Kind == PlaceKind.Town && p.Continent == 0);
+                    chillFrom = new Vector2Int(st.X, st.Z); chillDir = 0;
+                    int best = -1;
+                    foreach (var (x, z) in Around(st.X, st.Z, 6))
+                        for (int k = 0; k < 4; k++)
+                        {
+                            int run = 0;
+                            while (run < 8 && w.Walkable(x + Dirs.DX[k] * (run + 1), z + Dirs.DZ[k] * (run + 1)) && w.Get(x + Dirs.DX[k] * (run + 1), z + Dirs.DZ[k] * (run + 1)) == w.Get(x, z)) run++;
+                            if (w.Get(x, z) == Tile.Grass && run > best) { best = run; chillFrom = new Vector2Int(x, z); chillDir = k; }
+                        }
+                    player.StandAt(chillFrom.x, chillFrom.y, chillDir);
+                    mark = player.GamePosition;
+                    Goto(91);
+                    InputSystem.QueueStateEvent(kb, Keys(UnityEngine.InputSystem.Key.W));
+                    return;
+                }
+                case 91:
+                    if (t < 1f) return;
+                    walkFree = Vector2.Distance(mark, pos);
+                    InputSystem.QueueStateEvent(kb, Keys());
+                    Goto(92);
+                    return;
+                case 92:
+                    if (t < 0.3f) return;
+                    player.StandAt(chillFrom.x, chillFrom.y, chillDir);
+                    mark = player.GamePosition;
+                    life(player).ChillAt(mark, 4f);
+                    Goto(93);
+                    InputSystem.QueueStateEvent(kb, Keys(UnityEngine.InputSystem.Key.W));
+                    return;
+                case 93:
+                {
+                    if (t < 1f) return;
+                    float walkCold = Vector2.Distance(mark, pos);
+                    InputSystem.QueueStateEvent(kb, Keys());
+                    float ratio = walkCold / Mathf.Max(0.01f, walkFree);
+                    chilled = life(player).Chilled && ratio > 0.4f && ratio < 0.7f;
+                    Log($"the chill: walked {walkFree:0.00} in a second, {walkCold:0.00} chilled (x{ratio:0.00}, raylib x0.55), still chilled {life(player).Chilled}");
+                    Goto(94);
+                    return;
+                }
+                case 94:   // Old Gnasher: put in his sea with the chart in hand; he surfaces, dives, and his death gives an Ember Key
+                {
+                    if (t < 0.3f) return;
+                    flagsBefore = new HashSet<string>(player.Me.Flags);
+                    player.Me.Flags.Add("chart");
+                    foreach (var f in new[] { "slain:oldgnasher", "emberkey:sea" }) player.Me.Flags.Remove(f);
+                    gnasher = life(player).SummonGnasher();
+                    if (gnasher == null) { Log("Old Gnasher didn't come"); Goto(96); return; }
+                    var sea = GnasherSea.For(world.Current);
+                    var g = new Vector2(gnasher.X, gnasher.Z);
+                    var shore = sea.Shore.Where(s => world.Current.Walkable(s.x, s.z)).OrderBy(s => (new Vector2(s.x, s.z) - g).sqrMagnitude).First();
+                    var to = g - new Vector2(shore.x, shore.z);
+                    int dir = Mathf.Abs(to.x) > Mathf.Abs(to.y) ? DirTo(to.x > 0 ? 1 : -1, 0) : DirTo(0, to.y > 0 ? 1 : -1);
+                    player.StandAt(shore.x, shore.z, dir);
+                    gnasherUnder = life(player).IsSubmerged(gnasher);
+                    surfaced = dived = false;
+                    Log($"Old Gnasher at {g}, {Vector2.Distance(g, new Vector2(shore.x, shore.z)):0.0} from you on the shore; under the water {gnasherUnder}");
+                    Goto(95);
+                    return;
+                }
+                case 95:
+                {
+                    player.Me.Hp = player.Me.MaxHp;   // this is about him, not about you
+                    if (gnasher.Awake && gnasher.Sink < 0.35f) surfaced = true;
+                    if (surfaced && !dived && gnasher.Sink > 0.5f)
+                    {
+                        dived = true;
+                        int hp0 = gnasher.Hp;
+                        life(player).Wound(gnasher, 10);
+                        immune = gnasher.Hp == hp0;
+                    }
+                    if (!(dived && gnasher.Sink < 0.35f) && t < 22f) return;   // wait for him to come up again
+                    if (surfaced && !gnasherShot) { gnasherShot = true; Shot("play-10-gnasher"); }
+                    bool alive = world.Current.Enemies.Contains(gnasher);
+                    if (alive) life(player).Wound(gnasher, gnasher.Hp + 5);
+                    var box = player.OpenDialog;
+                    bool key = player.Me.Flags.Contains("emberkey:sea") && player.Me.Flags.Contains("slain:oldgnasher");
+                    gnasherOk = gnasherUnder && surfaced && dived && immune && key && box != null && box.Title.EndsWith("Ember Key");
+                    Log($"Old Gnasher: surfaced {surfaced}, dived {dived}, out of reach under water {immune} (after {t:0.0} s); slain {alive}, key {key}, \"{box?.Title}\": {(box != null ? box.Lines[0] : "")}");
+                    while (player.OpenDialog != null) player.ChooseOption(0);
+                    player.Me.Flags.Clear(); player.Me.Flags.UnionWith(flagsBefore);
+                    Goto(96);
+                    return;
+                }
+                case 96:   // a letter to carry: a gold ! over the one who asks, gone once taken; the port's innkeeper pays
+                {
+                    if (t < 0.3f) return;
+                    var book = player.Quests;
+                    var q = SideQuests.All.First(s => s.Id == "w_letter");
+                    flagsBefore = new HashSet<string>(player.Me.Flags);
+                    player.Me.Flags.RemoveWhere(f => f.Contains(":" + q.Id));
+                    Npc asker = null;
+                    foreach (var tn in world.Map.Places.Where(p => p.Kind == PlaceKind.Town && p.Continent == q.Continent))
+                    {
+                        player.TravelTo(tn.Key);
+                        asker = world.Current.Npcs.Find(n => book.QuestFor(n) == q);
+                        if (asker != null) break;
+                    }
+                    if (asker == null || !StandBeside(player, world.Current, asker.X, asker.Z)) { Log("nobody asks for a letter to be carried"); Goto(99); return; }
+                    char before = book.Mark(asker);
+                    bool overHead = life(player).Heads().Any(h => h.who == asker);
+                    player.TalkToNearest(1.6f);
+                    var d = player.OpenDialog;
+                    bool offered = d != null && d.Options.Count > 0 && d.Options[0].Label == "I'll do it";
+                    if (offered) player.ChooseOption(0);
+                    while (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);
+                    char after = book.Mark(asker);
+                    var port = world.Map.Places.Find(p => p.Kind == PlaceKind.Town && p.IsPort && p.Continent == q.Continent);
+                    player.TravelTo(port.Key);
+                    int gold = player.Me.Gold;
+                    bool handed = book.DeliverLetter(null);
+                    var paid = player.OpenDialog;
+                    letterOk = before == '!' && overHead && offered && after == ' ' && handed && player.Me.Gold == gold + q.Gold && book.Paid(q);
+                    marksOk = before == '!' && after == ' ' && overHead;
+                    Log($"{asker.Name} ({before}, over their head {overHead}) offers \"{q.Title}\": taken {offered}, then ({after}); at {port.Name}'s inn: {(paid != null ? string.Join(" ", paid.Lines) : "nothing")}; gold {gold} -> {player.Me.Gold}");
+                    while (player.OpenDialog != null) player.ChooseOption(0);
+                    player.Me.Flags.Clear(); player.Me.Flags.UnionWith(flagsBefore);
+                    Goto(99);
+                    return;
+                }
+                case 99:
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
         static bool doorOpened, picked, approached;
-        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled;
+        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune;
+        static Vector2Int chillFrom; static int chillDir; static float walkFree; static Enemy gnasher;
+        static System.Collections.Generic.IEnumerable<(int x, int z)> Around(int cx, int cz, int r) { for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) yield return (x, z); }
         static string talkedTo, said;
         static Item item;
         static Enemy foe;
