@@ -132,6 +132,7 @@ namespace OgreFalls.World
                 Hp = Math.Min(MaxHp, Hp + hpGain + 4);
                 BaseAtk += Level % 3 == 0 ? 2 : 1;
                 if (Level % 2 == 0 || (Class == PartyClass.Warrior && Level % 3 == 0)) BaseDef += 1;
+                foreach (var c in Data.Party ?? new List<Companion>()) OgreFalls.Party.LevelUp(c);   // your companions grow with you
                 told = $"You reach level {Level}!";
             }
             return told;

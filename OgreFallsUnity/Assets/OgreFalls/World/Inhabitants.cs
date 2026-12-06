@@ -60,6 +60,7 @@ namespace OgreFalls.World
         public void Destroy()
         {
             foreach (var p in people) p.Fig?.Destroy();
+            foreach (var m in mates) m.Fig?.Destroy();
             foreach (var f in foes) f.Fig?.Destroy();
             if (root != null) { if (Application.isPlaying) Object.Destroy(root.gameObject); else Object.DestroyImmediate(root.gameObject); }
         }
@@ -120,6 +121,7 @@ namespace OgreFalls.World
             UpdateFoes(dt, you);
             UpdateThings(you);
             UpdateShots(dt, you);
+            UpdateParty(dt, you);
         }
 
         void UpdatePeople(float dt, Vector2 you)
@@ -189,13 +191,15 @@ namespace OgreFalls.World
                 e.AtkCd -= dt; e.RangedCd -= dt;
                 if (second && e.Awake && e.Has(Trait.Regen) && e.Hp < e.MaxHp) e.Hp = Mathf.Min(e.MaxHp, e.Hp + Mathf.Max(2, e.MaxHp / 40));
                 var pos = V(e.To);
-                float d = Vector2.Distance(you, pos);
+                var (tpos, who) = Target(e, you);   // you, or whichever of your companions is nearest
+                int tx = Mathf.RoundToInt(tpos.x), tz = Mathf.RoundToInt(tpos.y);
+                float d = Vector2.Distance(tpos, pos);
 
                 if (!e.Has(Trait.Still))
                 {
                     if (!e.Awake)
                     {
-                        if (look && d <= (outdoors ? 6f : 7f) && map.LineOfSight(e.X, e.Z, yx, yz))
+                        if (look && d <= (outdoors ? 6f : 7f) && map.LineOfSight(e.X, e.Z, tx, tz))
                         {
                             e.Awake = true;
                             if (e.Has(Trait.Boss)) BossSpiel(e);
@@ -206,18 +210,19 @@ namespace OgreFalls.World
 
                 if (e.Awake && !e.Has(Trait.Still) && time >= e.FrozenUntil)   // a frost scroll holds it still
                 {
-                    bool los = map.LineOfSight(e.X, e.Z, yx, yz);
-                    if (e.Has(Trait.Boss) && BossThink(e, dt, you, d, los)) { e.X = Mathf.RoundToInt(e.To.X); e.Z = Mathf.RoundToInt(e.To.Y); Show(f, you, dt); continue; }
+                    bool los = map.LineOfSight(e.X, e.Z, tx, tz);
+                    if (e.Has(Trait.Boss) && BossThink(e, dt, tpos, d, los)) { e.X = Mathf.RoundToInt(e.To.X); e.Z = Mathf.RoundToInt(e.To.Y); Show(f, you, dt); continue; }
                     float reach = 0.42f + e.Def.Size * 0.38f + 0.27f;
                     if (e.Has(Trait.Ranged) && los && d > 2f && d < 8.5f && e.RangedCd <= 0)
                     {
                         e.RangedCd = 3f + (float)rng.NextDouble();
                         e.AttackAt = time;
-                        if (Me != null && !Me.Dead) EnemyRanged(e, you);
+                        if (who != null) EnemyRanged(e, you, tpos, false, who);
+                        else if (Me != null && !Me.Dead) EnemyRanged(e, you);
                     }
                     if (d > reach * 0.95f)
                     {
-                        var goal = you;
+                        var goal = tpos;
                         if (!los && FlowStep(e.X, e.Z) is Vector2 step) goal = step;
                         var dir = goal - pos;
                         if (dir.sqrMagnitude > 1e-4f) dir.Normalize();
@@ -238,14 +243,15 @@ namespace OgreFalls.World
                             if (dd > 0.001f && dd < 0.55f) push += away / dd * (0.55f - dd) * 2.5f;
                         }
                         var delta = (dir * speed + push) * dt;
-                        var np = Slide(pos, delta, b => HitsWall(b, 0.24f) || Vector2.Distance(b, you) < reach * 0.9f && Vector2.Distance(b, you) < Vector2.Distance(pos, you));
+                        var np = Slide(pos, delta, b => HitsWall(b, 0.24f) || Vector2.Distance(b, tpos) < reach * 0.9f && Vector2.Distance(b, tpos) < Vector2.Distance(pos, tpos));
                         e.To = N(np);
                     }
                     else if (e.AtkCd <= 0)
                     {
                         e.AtkCd = (e.Has(Trait.Slow) ? 2f : 1.35f) / (e.Has(Trait.Boss) ? BossHaste(e) : 1f);
                         e.AttackAt = time;
-                        if (Me != null && !Me.Dead) StrikeYou(e, you);
+                        if (who != null) StrikeMate(e, who);
+                        else if (Me != null && !Me.Dead) StrikeYou(e, you);
                     }
                     e.X = Mathf.RoundToInt(e.To.X); e.Z = Mathf.RoundToInt(e.To.Y);
                 }

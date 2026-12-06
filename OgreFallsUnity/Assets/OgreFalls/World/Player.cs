@@ -62,6 +62,7 @@ namespace OgreFalls.World
         /// <summary>The menu on screen (the inn, a shop, the bag), or null.</summary>
         internal Dialog OpenDialog => box.Open;
         internal Questbook Quests => quests;
+        internal void Hire(Npc n) => trade.Hire(n);
         internal void ChooseOption(int i) => box.Choose(i);
 
         public Vector2 GamePosition => pos;
@@ -105,6 +106,7 @@ namespace OgreFalls.World
             sea = new Voyages(Me, world.Map, Say, box.Show, Land);
             quests = new Questbook(Me, world.Map, () => map, Say, box.Show) { YouX = () => tileX };
             trade.Quests = quests;
+            trade.Hired = n => life?.RemovePerson(n);
             box.Close();
             slainAt = -10f;
 
@@ -156,6 +158,8 @@ namespace OgreFalls.World
             life.Me = Me;
             life.Slain = Slain;
             life.Killed = quests.Killed;
+            Me.Data.Party ??= new System.Collections.Generic.List<Companion>();
+            life.Party = Me.Data.Party;
             life.ShowDialog = box.Show;
             life.SaveNow = SaveGame;
             Say(m.Key == "world" ? "" : m.Name + ".");
@@ -398,6 +402,7 @@ namespace OgreFalls.World
                     if (drink) Drink();
                     bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
                     if (bag) trade.Bag();
+                    if (kb != null && kb.pKey.wasPressedThisFrame) trade.PartyMenu();
                     if (kb != null && kb.iKey.wasPressedThisFrame) box.Show(quests.Sheet());
                     if (kb != null)
                     {
@@ -870,7 +875,7 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I tasks · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I tasks · P party · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
             box.Draw(style.fontSize);
             if (fade > 0f)
             {

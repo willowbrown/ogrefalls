@@ -21,6 +21,7 @@ namespace OgreFalls.World
             public bool Hostile;
             public Action<Foe> OnFoe;
             public Action OnYou;
+            public Action<Companion> OnMate;
             public Action<Vector3> OnSurface;
             public GameObject Go;
         }
@@ -146,15 +147,22 @@ namespace OgreFalls.World
                     float t = RayCylinder(start, dir, youFoot, 0.3f, 0.85f);
                     if (t >= 0f && t <= len) { bodyT = t; hitYou = true; }
                 }
+                Companion hitMate = null;
+                if (s.Hostile)
+                    foreach (var m in mates)
+                    {
+                        float t = RayCylinder(start, dir, MateFoot(m), 0.3f, 0.85f);
+                        if (t >= 0f && t <= len && t < bodyT) { bodyT = t; hitMate = m.C; hitYou = false; }
+                    }
                 float wallT = float.MaxValue;
                 for (float t = 0f; t <= len; t += 0.04f)
                     if (Solid(start + dir * t)) { wallT = t; break; }
 
-                if (bodyT < wallT && (hitFoe != null || hitYou))
+                if (bodyT < wallT && (hitFoe != null || hitYou || hitMate != null))
                 {
                     Remove(s);
                     s.Pos = start + dir * bodyT;
-                    if (hitFoe != null) s.OnFoe?.Invoke(hitFoe); else s.OnYou?.Invoke();
+                    if (hitFoe != null) s.OnFoe?.Invoke(hitFoe); else if (hitMate != null) s.OnMate?.Invoke(hitMate); else s.OnYou?.Invoke();
                     continue;
                 }
                 if (wallT < float.MaxValue || s.Life <= 0f)
@@ -302,7 +310,7 @@ namespace OgreFalls.World
 
         // ------------------------------------------------------------------ what creatures hurl (Realtime.EnemyRanged)
 
-        void EnemyRanged(Enemy e, Vector2 you, Vector2? aim = null, bool quiet = false)
+        void EnemyRanged(Enemy e, Vector2 you, Vector2? aim = null, bool quiet = false, Companion mate = null)
         {
             var (kind, what) = e.Def.Key switch
             {
@@ -326,7 +334,7 @@ namespace OgreFalls.World
             if (!quiet) Tell($"The {e.Name} hurls {what}!");
             var from = FootOf(e) + Vector3.up * 0.6f;
             var at = aim ?? you;
-            var to = GameSpace.ToUnity(at, shape.WalkHeight(you.x, you.y) + 0.45f);
+            var to = GameSpace.ToUnity(at, shape.WalkHeight(at.x, at.y) + 0.45f);
             bool boulder = kind == "boulder";
             var s = Launch(kind, boulder ? 0.5f : 0.4f, from, to, boulder ? 7f : 9f, 11f, true);
             s.OnYou = () =>
@@ -335,6 +343,11 @@ namespace OgreFalls.World
                 Flash(s.Pos, new Color(1f, 0.6f, 0.3f), 0.35f);
                 int dmg = Fighter.Damage(e.Atk - 2, Me.Defense / 2, rng);
                 HurtYou(e, you, dmg);
+            };
+            s.OnMate = c =>
+            {
+                Flash(s.Pos, new Color(1f, 0.6f, 0.3f), 0.35f);
+                HurtMate(c, Fighter.Damage(e.Atk - 2, c.Defense / 2, rng));
             };
             if (!boulder) s.OnSurface = p => Flash(p, new Color(1f, 0.6f, 0.3f), 0.25f);
         }

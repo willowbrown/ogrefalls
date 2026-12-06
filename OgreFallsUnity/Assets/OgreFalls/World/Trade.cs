@@ -31,9 +31,100 @@ namespace OgreFalls.World
             switch (npc.Role)
             {
                 case NpcRole.Innkeeper: Inn(npc); return true;
+                case NpcRole.Recruit when npc.Hire != null: Recruit(npc); return true;
                 case NpcRole.Shopkeeper or NpcRole.Priest when npc.Town != null: Shop(npc); return true;
                 default: return false;
             }
+        }
+
+        // ------------------------------------------------------------------ hiring and your party (GamePlay.RecruitDialog, Hire, PartyMenu)
+
+        /// <summary>Set by the player: a hired recruit leaves the street.</summary>
+        public Action<Npc> Hired;
+
+        List<Companion> Party => me.Data.Party ??= new List<Companion>();
+
+        static string Pitch(PartyClass c) => c switch
+        {
+            PartyClass.Warrior => "Need a shield wall? I'll stand between you and whatever comes.",
+            PartyClass.Archer => "I can put an arrow in a goblin's eye at forty paces.",
+            PartyClass.Cleric => "The gods mend what monsters break. Take me with you.",
+            _ => "Fire answers when I call. For the right price, it answers for you.",
+        };
+
+        void Recruit(Npc npc)
+        {
+            var c = npc.Hire;
+            show(new Dialog
+            {
+                Title = npc.Name,
+                Lines =
+                {
+                    $"\"{Pitch(c.Class)}\"",
+                    $"{c.Role}  Health {c.MaxHp}, attack {c.Atk}, defense {c.Def}. Grows with you.",
+                    $"Your party: {Party.Count}/{OgreFalls.Party.MaxSize}.   You have {me.Gold} gold.",
+                },
+                Options = { ($"Hire {c.Name} ({npc.HirePrice} gold)", () => Hire(npc)), ("Not now", null) },
+            });
+        }
+
+        public void Hire(Npc npc)
+        {
+            if (Party.Count >= OgreFalls.Party.MaxSize) { say("Your party is full. Press P to manage it."); return; }
+            if (me.Gold < npc.HirePrice) { say($"You can't afford to hire {npc.Hire.Name}."); return; }
+            me.Gold -= npc.HirePrice;
+            var c = npc.Hire;
+            for (int i = 1; i < me.Level; i++) OgreFalls.Party.LevelUp(c);
+            c.Hp = c.MaxHp;
+            c.X = npc.X; c.Z = npc.Z;
+            c.From = c.To = new System.Numerics.Vector2(c.X, c.Z);
+            Party.Add(c);
+            me.Flags.Add("hired:" + npc.Name);
+            map().Npcs.Remove(npc);
+            Hired?.Invoke(npc);
+            say($"{c.Title} joins your party!");
+        }
+
+        /// <summary>P: who travels with you, and sending them away.</summary>
+        public void PartyMenu()
+        {
+            var d = new Dialog { Title = $"Your party ({Party.Count}/{OgreFalls.Party.MaxSize})" };
+            if (Party.Count == 0) d.Lines.Add("You travel alone. Adventurers wait for hire in the inns.");
+            foreach (var c in Party)
+            {
+                d.Lines.Add($"{c.Title}:  health {c.Hp}/{c.MaxHp}   attack {c.Attack}   defense {c.Defense}");
+                d.Lines.Add($"      {c.Kit.Describe()}");
+            }
+            foreach (var c in Party.Where(c => !c.Remote).ToList()) { var who = c; d.Options.Add(($"Dismiss {who.Name}", () => Dismiss(who))); }
+            d.Options.Add(("Close", null));
+            show(d);
+        }
+
+        void Dismiss(Companion c)
+        {
+            show(new Dialog
+            {
+                Title = "Dismiss",
+                Lines = { $"Send {c.Title} away? They will not return." },
+                Options =
+                {
+                    ($"Yes, farewell {c.Name}", () =>
+                    {
+                        Party.Remove(c);
+                        int returned = 0;
+                        foreach (var slot in new[] { Ware.Weapon, Ware.Armor, Ware.Shield })
+                        {
+                            var it = c.Kit.Get(slot);
+                            if (it == null || me.BagFree <= 0) continue;
+                            c.Kit.Set(slot, null);
+                            me.Bag.Add(it);
+                            returned++;
+                        }
+                        say($"{c.Title} leaves your party{(returned > 0 ? " and hands back their gear" : "")}.");
+                    }),
+                    ("No, keep them", PartyMenu),
+                },
+            });
         }
 
         // ------------------------------------------------------------------ the inn

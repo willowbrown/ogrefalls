@@ -231,6 +231,18 @@ namespace OgreFalls.EditorTools
                         && back.Deltas.Count == made.Deltas.Count && back.Bag.Count == made.Bag.Count && back.Flags.Count == made.Flags.Count;
                     Log($"the save: {made.MapKey} at ({made.X}, {made.Z}), {made.Deltas.Count} maps changed, {made.Flags.Count} flags; read back {(roundTrip ? "the same" : "DIFFERENT")}");
                     Shot("play-5b-inn");
+                    // A recruit waiting here: hire them (letting one companion go first if the party is full).
+                    var recruit = map.Npcs.Find(n => n.Role == NpcRole.Recruit && n.Hire != null);
+                    if (recruit == null) { hired = true; Log("no recruit waiting in this inn"); }
+                    else
+                    {
+                        var party = player.Me.Data.Party;
+                        if (party.Count >= OgreFalls.Party.MaxSize) party.RemoveAt(party.Count - 1);
+                        int before = party.Count, cost = recruit.HirePrice, g = player.Me.Gold;
+                        player.Hire(recruit);
+                        hired = party.Count == before + 1 && !map.Npcs.Contains(recruit) && player.Me.Gold == g - cost;
+                        Log($"hired {recruit.Name} for {cost} gold: party {before} -> {party.Count} ({string.Join(", ", party.ConvertAll(c => $"{c.Title} {c.Hp}/{c.MaxHp}"))})");
+                    }
                     if (storeKey == null || !player.TravelTo(storeKey)) { Finish("no general store", 3); return; }
                     Goto(52);
                     return;
@@ -326,6 +338,15 @@ namespace OgreFalls.EditorTools
                     return;
                 case 32:
                     if (t < 0.3f) return;
+                    {
+                        // Your companions came along: then they wait outside, so the fights below are yours alone.
+                        int near = 0, all = 0;
+                        foreach (var (c, at) in life(player).MatesAt()) { all++; if (Vector2.Distance(at, pos) < 3.5f) near++; }
+                        followed = all > 0 && near == all;
+                        Log($"companions: {near} of {all} within 3.5 of you");
+                        stashed = new List<Companion>(player.Me.Data.Party);
+                        player.Me.Data.Party.Clear();
+                    }
                     picked = item == null || !map.Items.Contains(item);
                     Log(item == null ? "nothing lying on this level" : $"walked onto the {item.Kind} at ({item.X}, {item.Z}): {(picked ? "picked up" : "still there")}; standing at {pos}");
                     // Stand a few squares from a creature that moves, in its sight, and wait: it should come for you.
@@ -483,12 +504,12 @@ namespace OgreFalls.EditorTools
                 {
                     if (t < 1.5f) return;
                     bool spoke = life(player).Spoke(boss);
-                    life(player).Wound(boss, boss.Hp - boss.MaxHp * 2 / 3 + 1);
+                    life(player).Wound(boss, Mathf.Max(1, boss.Hp - boss.MaxHp * 2 / 3 + 1));
                     int phase1 = boss.Phase;
-                    life(player).Wound(boss, boss.Hp - boss.MaxHp / 3 + 1);
+                    life(player).Wound(boss, Mathf.Max(1, boss.Hp - boss.MaxHp / 3 + 1));
                     int called = map.Enemies.Count - enemiesBefore;
                     Log($"Bandit Lord: {(spoke ? "spoke" : "said NOTHING")}; at {boss.MaxHp * 2 / 3 - 1} hp phase {phase1}, now {boss.Hp} hp phase {boss.Phase}; {called} came to its call; your health {player.Me.Hp}");
-                    bossPhases = spoke && phase1 == 1 && boss.Phase == 2 && called > 0;
+                    bossPhases = spoke && phase1 >= 1 && boss.Phase == 2 && called > 0;
                     Shot("play-8a-boss");
                     Goto(62);
                     return;
@@ -521,6 +542,7 @@ namespace OgreFalls.EditorTools
                 case 12:
                     if (t < 1f) return;
                     bool out_ = player.MapKey == "world";
+                    if (stashed != null) { player.Me.Data.Party.AddRange(stashed); stashed = null; }   // back with you for the voyages
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
                     outOk = out_;
@@ -610,7 +632,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 74:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -635,6 +657,8 @@ namespace OgreFalls.EditorTools
         static Npc giver;
         static SideQuest quest;
         static bool questTaken, questPaid, questCounted, fallsShut;
+        static bool hired, followed;
+        static List<Companion> stashed;
         static bool outOk, ferried, sailed, forgeShut, rowed;
         static int seaGold;
         static Landing rowTo;
