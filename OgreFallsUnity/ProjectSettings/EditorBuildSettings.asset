@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/OgreFalls/Scenes/World.unity
+    guid: ce49d8916b67d194ab4eda17249db67d
   m_configObjects: {}

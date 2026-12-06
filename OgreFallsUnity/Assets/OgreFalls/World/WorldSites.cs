@@ -1,0 +1,159 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace OgreFalls.World
+{
+    /// <summary>
+    /// The landmarks on the outdoor map, as in the raylib game: each town, cave and dungeon is a small model on its one
+    /// tile (you walk onto it to go in). Also bridges and docks over the water, ships at the ports, and glowing lava.
+    /// </summary>
+    static class WorldSites
+    {
+        public const int Stone = 0, Wood = 1, RoofTiles = 2, Plaster = 3, Dark = 4, Lava = 5, Sail = 6, Count = 7;
+
+        public static void Build(WorldShape shape, Material[] mats, Transform parent)
+        {
+            var map = shape.Map;
+            var b = new MeshBuilder(Count);
+            for (int z = 0; z < map.H; z++)
+                for (int x = 0; x < map.W; x++)
+                {
+                    switch (map.T[x, z])
+                    {
+                        case Tile.Bridge: Deck(b, map, x, z, true); break;
+                        case Tile.Dock: Deck(b, map, x, z, false); break;
+                        case Tile.Lava: LavaPool(b, shape, x, z); break;
+                    }
+                }
+            foreach (var p in map.Places)
+            {
+                var g = Ground(shape, p.X, p.Z);
+                int seed = p.Index * 97 + 13;
+                switch (p.Kind)
+                {
+                    case PlaceKind.Town: Town(b, g, seed); break;
+                    case PlaceKind.Cave: Cave(b, g, seed); break;
+                    default: Tower(b, g, seed, p.IsFinal); break;
+                }
+                if (p.IsPort && map.In(p.ShipX, p.ShipZ)) Ship(b, new Vector3(p.ShipX, 0f, p.ShipZ), seed);
+            }
+            for (int z = 0; z < map.H; z++)
+                for (int x = 0; x < map.W; x++)
+                    if (map.T[x, z] == Tile.Volcano && map.Get(x + 1, z) != Tile.Volcano && map.Get(x, z + 1) != Tile.Volcano)
+                        b.Blob(Lava, new Vector3(x, shape.HeightAt(x, z) + 0.05f, z), new Vector3(0.7f, 0.08f, 0.7f), 0.2f, x + z, 2);
+
+            var go = new GameObject("Sites");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = b.ToMesh("Sites");
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = ShadowCastingMode.On;
+            go.isStatic = true;
+        }
+
+        static Vector3 Ground(WorldShape s, float x, float z)
+        {
+            // The lowest of a few points, so a model doesn't float on a slope.
+            float y = Mathf.Min(s.HeightAt(x, z), Mathf.Min(Mathf.Min(s.HeightAt(x - 0.4f, z), s.HeightAt(x + 0.4f, z)), Mathf.Min(s.HeightAt(x, z - 0.4f), s.HeightAt(x, z + 0.4f))));
+            return new Vector3(x, Mathf.Max(y, 0.05f), z);
+        }
+
+        /// <summary>A walled village: a log palisade with a gate, cottages and a chapel with a spire.</summary>
+        static void Town(MeshBuilder b, Vector3 g, int seed)
+        {
+            const int Posts = 26;
+            float r = 0.47f;
+            for (int i = 0; i < Posts; i++)
+            {
+                if (i == 0 || i == Posts - 1) continue;   // the gate, facing south
+                float a = -Mathf.PI / 2 + i / (float)Posts * Mathf.PI * 2f;
+                var p = g + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
+                float h = 0.2f + Noise.Hash(seed, i, 1) * 0.03f;
+                b.Tube(Wood, p + Vector3.down * 0.05f, p + Vector3.up * h, 0.028f, 0.02f, 5, 0f, seed + i);
+            }
+            var houses = new[] { new Vector3(-0.18f, 0, 0.14f), new Vector3(0.2f, 0, 0.12f), new Vector3(-0.2f, 0, -0.14f), new Vector3(0.12f, 0, -0.2f) };
+            for (int i = 0; i < houses.Length; i++)
+            {
+                float yaw = (Noise.Hash(seed, i, 2) - 0.5f) * 40f + (i % 2) * 90f;
+                var c = g + houses[i];
+                float w = 0.16f + Noise.Hash(seed, i, 3) * 0.05f, d = 0.11f, hgt = 0.1f;
+                b.Box(Plaster, c + Vector3.up * (hgt * 0.5f - 0.02f), new Vector3(w, hgt + 0.04f, d), yaw);
+                b.Roof(RoofTiles, c + Vector3.up * (hgt - 0.02f), w, d, 0.08f, yaw);
+            }
+            // The chapel.
+            var ch = g + new Vector3(0.02f, 0, 0.02f);
+            b.Box(Stone, ch + Vector3.up * 0.08f, new Vector3(0.12f, 0.2f, 0.12f));
+            b.Box(Stone, ch + Vector3.up * 0.24f, new Vector3(0.07f, 0.14f, 0.07f));
+            b.Cone(RoofTiles, ch + Vector3.up * 0.31f, 0.06f, 0.16f, 4, seed);
+        }
+
+        /// <summary>A rocky mound with a dark mouth facing south.</summary>
+        static void Cave(MeshBuilder b, Vector3 g, int seed)
+        {
+            b.Blob(Stone, g + new Vector3(0, 0.08f, 0.08f), new Vector3(0.5f, 0.42f, 0.42f), 0.3f, seed, 3, true);
+            b.Blob(Stone, g + new Vector3(-0.28f, 0.02f, -0.05f), new Vector3(0.18f, 0.15f, 0.16f), 0.35f, seed + 1, 2, true);
+            b.Blob(Stone, g + new Vector3(0.3f, 0.02f, -0.02f), new Vector3(0.16f, 0.13f, 0.15f), 0.35f, seed + 2, 2, true);
+            b.Blob(Dark, g + new Vector3(0, 0.1f, -0.27f), new Vector3(0.16f, 0.17f, 0.08f), 0.1f, seed + 3, 2);
+        }
+
+        /// <summary>A ruined stone keep for dungeons; the last one (the Ogre King's) is taller and darker.</summary>
+        static void Tower(MeshBuilder b, Vector3 g, int seed, bool final)
+        {
+            float h = final ? 0.95f : 0.65f, r = 0.2f;
+            const int Sides = 10;
+            b.Tube(Stone, g + Vector3.down * 0.05f, g + Vector3.up * h, r * 1.1f, r, Sides, 0f, seed);
+            b.Box(Stone, g + Vector3.up * h, new Vector3(r * 1.9f, 0.02f, r * 1.9f));
+            for (int i = 0; i < Sides; i += 2)
+            {
+                float a = i / (float)Sides * Mathf.PI * 2f;
+                b.Box(Stone, g + new Vector3(Mathf.Cos(a) * r, h + 0.05f, Mathf.Sin(a) * r), new Vector3(0.06f, 0.08f, 0.06f), -a * Mathf.Rad2Deg);
+            }
+            b.Box(Dark, g + new Vector3(0, 0.09f, -r * 0.98f), new Vector3(0.09f, 0.16f, 0.03f));
+            // Rubble around the foot.
+            for (int i = 0; i < 4; i++)
+            {
+                float a = Noise.Hash(seed, i, 7) * Mathf.PI * 2f;
+                b.Blob(Stone, g + new Vector3(Mathf.Cos(a) * 0.34f, 0.02f, Mathf.Sin(a) * 0.34f), Vector3.one * (0.05f + Noise.Hash(seed, i, 8) * 0.05f), 0.3f, seed + i, 1, true);
+            }
+        }
+
+        static void Ship(MeshBuilder b, Vector3 p, int seed)
+        {
+            var hull = p + Vector3.up * 0.06f;
+            b.Box(Wood, hull, new Vector3(0.36f, 0.14f, 0.9f));
+            b.Box(Wood, hull + new Vector3(0, 0.02f, 0.5f), new Vector3(0.22f, 0.12f, 0.16f));
+            b.Box(Wood, hull + new Vector3(0, 0.1f, -0.36f), new Vector3(0.34f, 0.1f, 0.18f));
+            b.Tube(Wood, hull, hull + Vector3.up * 1.1f, 0.025f, 0.018f, 6, 0f, seed);
+            b.Box(Sail, hull + new Vector3(0, 0.62f, 0.02f), new Vector3(0.5f, 0.5f, 0.015f));
+        }
+
+        static void Deck(MeshBuilder b, GameMap map, int x, int z, bool bridge)
+        {
+            // Planks run across the way the deck goes (a bridge spans its water; a dock juts out from land).
+            bool alongX = map.Get(x - 1, z) is var w && (w == Tile.Bridge || w == Tile.Dock || !WorldShape.Wet(w)) &&
+                          map.Get(x + 1, z) is var e && (e == Tile.Bridge || e == Tile.Dock || !WorldShape.Wet(e));
+            float y = bridge ? 0.22f : 0.16f;
+            for (int i = 0; i < 5; i++)
+            {
+                float o = -0.4f + i * 0.2f;
+                var c = new Vector3(x + (alongX ? o : 0), y, z + (alongX ? 0 : o));
+                b.Box(Wood, c, alongX ? new Vector3(0.18f, 0.04f, 0.9f) : new Vector3(0.9f, 0.04f, 0.18f));
+            }
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    b.Tube(Wood, new Vector3(x + sx * 0.38f, -0.8f, z + sz * 0.38f), new Vector3(x + sx * 0.38f, y + (bridge ? 0.25f : 0.05f), z + sz * 0.38f), 0.04f, 0.035f, 5, 0f, x * 7 + z + sx + sz * 3);
+            if (bridge)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var off = alongX ? new Vector3(0, 0, s * 0.4f) : new Vector3(s * 0.4f, 0, 0);
+                    b.Box(Wood, new Vector3(x, y + 0.24f, z) + off, alongX ? new Vector3(1f, 0.04f, 0.04f) : new Vector3(0.04f, 0.04f, 1f));
+                }
+        }
+
+        static void LavaPool(MeshBuilder b, WorldShape s, int x, int z)
+        {
+            float y = s.HeightAt(x, z) + 0.03f;
+            b.Blob(Lava, new Vector3(x, y, z), new Vector3(0.55f, 0.04f, 0.55f), 0.25f, x * 11 + z, 2);
+        }
+    }
+}

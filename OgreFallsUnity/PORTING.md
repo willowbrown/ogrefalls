@@ -42,11 +42,39 @@ Core files keep their raylib names and are marked "Ported from" at the top. Chan
 Not checked yet: that Unity's Mono runtime gives the same `System.Random` and float results as .NET 10. It should,
 but the first thing to test in Unity is loading a 6.0.1 save and seeing the same world.
 
+## The outdoor world (first pass, done)
+
+Open `Assets/OgreFalls/Scenes/World.unity` and press Play. `WorldBuilder` makes the outdoor map from your saved game's
+seed (or the `seed` field, if there's no save or `useSaveSeed` is off):
+
+- `WorldShape`: ground height and ground textures at any point, from the tiles (1 tile = 1 unit, as in the raylib
+  game). Beaches, sea floor, ridged mountain ranges with foothills, volcanoes.
+- `WorldTerrain`: a Unity Terrain from that (heights, 9 blended ground textures plus rock on slopes and snow up high,
+  and grass).
+- `GroundTextures`: the ground textures, painted in code for now.
+- `Water.shader`: waves, depth colour, sky reflection, sun glints and shore foam.
+- `WorldFoliage`: trees (broadleaf, conifers in the cold north, jungle giants, dead trees on ash), bushes and boulders.
+- `WorldSites`: towns, caves and dungeon towers on their tiles, ships at the ports, bridges, docks and lava.
+- Lighting: sun with soft shadows, sky, fog, and post-processing (ACES tone mapping, bloom, grading, vignette).
+
+`FlyCamera` (not the game's player): WASD and mouse (hold right button), Space/Ctrl up and down, Shift faster, G to walk
+on the ground, Tab for the next town/cave/dungeon, Home back to the start, N for a new world, F12 screenshot.
+
+**OgreFalls › Take World Screenshots** (or `-executeMethod OgreFalls.EditorTools.WorldShots.Run` in batch mode, with
+`-seed N`) saves views of the world to `screenshots/unity/`.
+
+### Look: still to do
+
+- Real photo-scanned textures for the ground, bark, leaves and rock (the painted-in-code ones are stand-ins; CC0 sets
+  from ambientCG or Poly Haven would drop straight in).
+- Leaf cards instead of solid crowns, and wind on trees and grass.
+- Screen-space ambient occlusion: add it to `OgreFallsURP_Renderer` (Add Renderer Feature › Screen Space Ambient Occlusion).
+- Ogre Falls itself (the waterfall), and the town/cave/dungeon models are small and simple, as in the raylib game.
+
 ## What's left, in order
 
-1. **World on screen:** terrain and tiles from `GameMap` (replaces `Ground3D`, `Terrain3D`, `Walls3D`, `Trees`,
-   `Foliage3D`, `Props3D`, `SmoothProps3D`, `Buildings3D`, `Sites3D`, `Underground3D`, `CaveRock3D`,
-   `DungeonStone3D`, `Interior3D`), with URP lighting, shadows, fog and post-processing.
+1. **World on screen:** the first pass is done (above). Still to do: town, building, cave and dungeon maps (`TownGen`,
+   `Underground` already make them in Core), and the "look: still to do" list.
 2. **Player:** first-person controller and camera, Input System for keyboard, mouse and gamepad (`GameMouse`,
    `GamePad`, `GameAim`, `GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into

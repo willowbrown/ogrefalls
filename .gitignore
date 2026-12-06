@@ -21,3 +21,6 @@ OgreFallsUnity/[Uu]ser[Ss]ettings/
 OgreFallsUnity/*.csproj
 OgreFallsUnity/*.sln
 OgreFallsUnity/.vs/
+
+# Screenshots made by the Unity port's screenshot tool
+screenshots/unity/
