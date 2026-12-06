@@ -59,7 +59,10 @@ namespace OgreFalls
         /// ~/Library/Application Support/OgreFalls on a Mac. Unity's Mono maps LocalApplicationData to ~/.local/share
         /// on a Mac, so the Mac path is spelled out.
         /// </summary>
-        static string Dir => RuntimeInformation.IsOSPlatform(OSPlatform.OSX)
+        // The play test points this somewhere of its own (OGREFALLS_DATA_DIR, which lasts across Unity's script reloads),
+        // so it never even reads your files.
+        static string Dir => Environment.GetEnvironmentVariable("OGREFALLS_DATA_DIR") is string test && test.Length > 0 ? test
+            : RuntimeInformation.IsOSPlatform(OSPlatform.OSX)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "Library", "Application Support", "OgreFalls")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OgreFalls");
         static string SavePath => Path.Combine(Dir, "save.json");

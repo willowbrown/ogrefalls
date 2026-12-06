@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -26,7 +27,8 @@ namespace OgreFalls.World
                     if (map.T[x, z] == Tile.TownWall) Palisade(b, shape, map, x, z);
                     if (map.T[x, z] == Tile.TownGate) Gatehouse(b, shape, map, x, z);
                 }
-            foreach (var bd in map.Buildings) House(b, shape, bd);
+            var signs = new List<TownSigns.Face>();
+            foreach (var bd in map.Buildings) House(b, shape, bd, signs);
             foreach (var p in map.Props)
                 if (p.Sprite == "well") Well(b, new Vector3(p.X, Low(shape, p.X, p.Z, 0.5f), p.Z));
 
@@ -36,6 +38,7 @@ namespace OgreFalls.World
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterials = mats;
             r.shadowCastingMode = ShadowCastingMode.On;
+            TownSigns.Build(signs, parent);
         }
 
         /// <summary>The lowest ground within reach of a point, so a model never floats on a bump.</summary>
@@ -118,7 +121,7 @@ namespace OgreFalls.World
 
         // ------------------------------------------------------------------ the houses
 
-        static void House(MeshBuilder b, WorldShape s, Building bd)
+        static void House(MeshBuilder b, WorldShape s, Building bd, List<TownSigns.Face> signs)
         {
             float x0 = bd.X - 0.5f + 0.06f, x1 = bd.X + bd.W - 0.5f - 0.06f;
             float z0 = bd.Z - 0.5f + 0.06f, z1 = bd.Z + bd.H - 0.5f - 0.06f;
@@ -200,22 +203,15 @@ namespace OgreFalls.World
                 Window(b, new Vector3(x1, wy, z), Vector3.right, seed + (int)(z * 13));
             }
 
-            // Shops hang a sign by the door.
-            if (bd.Kind != BuildingKind.House && !temple)
+            // Shops and the temple hang a painted name board over the door, held out from the wall on two iron rods.
+            if (bd.Kind != BuildingKind.House)
             {
-                var arm = new Vector3(dx + 0.45f, g + 1.0f, dz + 0.02f);
-                b.Box(WorldSites.Timber, arm + new Vector3(0, 0, 0.18f), new Vector3(0.04f, 0.04f, 0.38f));
-                b.Box(SignMat(bd.Kind), arm + new Vector3(0, -0.17f, 0.25f), new Vector3(0.03f, 0.22f, 0.3f));
-            }
-        }
-
-        static int SignMat(BuildingKind k)
-        {
-            switch (k)
-            {
-                case BuildingKind.Inn: return WorldSites.Wood;
-                case BuildingKind.Magic: return WorldSites.Sail;
-                default: return WorldSites.Timber;
+                float sw = TownSigns.Width(bd.Kind), sh = TownSigns.Height, out_ = 0.2f;
+                float sy = g + 1.0f + sh / 2f, sz = z1 + out_;
+                b.Box(WorldSites.Timber, new Vector3(dx, sy, sz), new Vector3(sw + 0.05f, sh + 0.05f, 0.04f));   // the frame behind the face
+                foreach (float rx in new[] { dx - sw / 2f + 0.05f, dx + sw / 2f - 0.05f })
+                    b.Box(WorldSites.Dark, new Vector3(rx, sy + sh / 2f - 0.03f, z1 + out_ / 2f), new Vector3(0.025f, 0.025f, out_));
+                signs.Add(new TownSigns.Face { LowerLeft = new Vector3(dx - sw / 2f, sy - sh / 2f, sz + 0.022f), Kind = bd.Kind });
             }
         }
 

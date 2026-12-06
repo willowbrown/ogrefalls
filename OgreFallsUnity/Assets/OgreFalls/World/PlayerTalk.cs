@@ -50,7 +50,7 @@ namespace OgreFalls.World
         float talkStarted;
 
         /// <summary>Talks to someone: their business (a menu), or a few words.</summary>
-        void TalkWith(Npc who)
+        internal void TalkWith(Npc who)
         {
             StartTalk(who);
             talkStarted = time;

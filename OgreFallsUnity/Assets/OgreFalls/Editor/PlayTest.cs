@@ -26,6 +26,12 @@ namespace OgreFalls.EditorTools
             EditorSceneManager.OpenScene(SetupProject.ScenePath, OpenSceneMode.Single);
             SessionState.SetInt(SessionKey, 1);
             Storage.Off = true;   // the test never writes over your real save
+            // ...nor reads it: the game's files go to a folder of the test's own, starting from a level-14 hero (TestData/save.json).
+            string data = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "PlayTestData"));
+            if (Directory.Exists(data)) Directory.Delete(data, true);
+            Directory.CreateDirectory(data);
+            File.Copy(Path.Combine(Application.dataPath, "OgreFalls", "Editor", "TestData", "save.json"), Path.Combine(data, "save.json"));
+            System.Environment.SetEnvironmentVariable("OGREFALLS_DATA_DIR", data);
             EditorApplication.EnterPlaymode();
         }
 
@@ -38,7 +44,7 @@ namespace OgreFalls.EditorTools
         }
 
         static int step, offTiles;
-        static NetLink fakeLink; static NetSnap coopSnap; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
+        static NetLink fakeLink; static NetSnap coopSnap; static bool signsShown; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
         static float began;
         static float stepStart;
         static Keyboard kb;
@@ -716,7 +722,7 @@ namespace OgreFalls.EditorTools
                     var captain = map.Npcs.Find(n => n.Role == NpcRole.Captain && n.Port == east) ?? map.Npcs.Find(n => n.Role == NpcRole.Ferryman && n.Port == east);
                     if (captain == null || !StandBeside(player, map, captain.X, captain.Z)) { Log("no captain at the eastern port"); EndSea(player); return; }
                     player.Me.Flags.Add("chart");
-                    player.TalkToNearest(1.6f);
+                    player.TalkWith(captain);   // the ferryman may stand nearer
                     var box = player.OpenDialog;
                     int sail = box == null ? -1 : box.Options.FindIndex(o => o.Label.StartsWith("Sail to the Shattered Isles"));
                     Log($"{box?.Title}: {(sail >= 0 ? box.Options[sail].Label : "no passage to the Isles")}");
@@ -1017,8 +1023,45 @@ namespace OgreFalls.EditorTools
                     coopOk = coopJoined && coopMoved && coopLeft;
                     Goto(105);
                     return;
-                case 105:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, co-op {coopOk}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && coopOk && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                case 105:   // the shops' name boards: stand in the street before the inn and look at its door
+                {
+                    var tn = world.Map.Places.Find(p => p.Kind == PlaceKind.Town && p.Continent == 0);
+                    player.TravelTo(tn.Key);
+                    var m = world.Current;
+                    var inn = m.Buildings.Find(bd => bd.Kind == BuildingKind.Inn);
+                    var boards = GameObject.Find("Shop signs");
+                    int shops = m.Buildings.Count(bd => bd.Kind != BuildingKind.House);
+                    signsShown = boards != null && boards.GetComponent<MeshFilter>().sharedMesh.vertexCount == shops * 4 && shops > 0;
+                    for (int back = 2; inn != null && back <= 4; back++)
+                        if (m.Walkable(inn.DoorX, inn.DoorZ + back)) { player.StandAt(inn.DoorX, inn.DoorZ + back, DirTo(0, -1)); break; }
+                    Log($"shop signs: {shops} shops, board faces {(boards == null ? 0 : boards.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4)}");
+                    Goto(106);
+                    return;
+                }
+                case 106:
+                {
+                    if (t < 1.5f) return;
+                    // Look straight at the inn's board from the street (the camera is put back by the next frame).
+                    var boards = GameObject.Find("Shop signs");
+                    var inn = world.Current.Buildings.Find(bd => bd.Kind == BuildingKind.Inn);
+                    if (boards != null && inn != null)
+                    {
+                        var v = boards.GetComponent<MeshFilter>().sharedMesh.vertices;
+                        int best = 0;
+                        for (int q = 0; q < v.Length; q += 4)
+                            if (Far(v, q, inn) < Far(v, best, inn)) best = q;
+                        var centre = boards.transform.TransformPoint((v[best] + v[best + 2]) / 2f);
+                        var facing = boards.transform.TransformDirection(Vector3.forward).normalized;
+                        var cam = Camera.main;
+                        cam.transform.position = centre + facing * 1.1f + Vector3.down * 0.15f;
+                        cam.transform.LookAt(centre + Vector3.down * 0.25f);
+                    }
+                    Shot("play-12-signs");
+                    Goto(107);
+                    return;
+                }
+                case 107:
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, co-op {coopOk}, shop signs {signsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && coopOk && signsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -1060,6 +1103,9 @@ namespace OgreFalls.EditorTools
         static HashSet<string> flagsBefore;
 
         /// <summary>Stands you on a free square beside someone, facing them. False if there's none.</summary>
+        /// <summary>How far a board (its four corners from vertex q) is from a building's door, across the ground.</summary>
+        static float Far(Vector3[] v, int q, Building b) => Vector2.Distance(new Vector2((v[q].x + v[q + 1].x) / 2f, v[q].z), new Vector2(b.DoorX, b.DoorZ));
+
         static bool StandBeside(Player player, GameMap map, int x, int z)
         {
             for (int k = 0; k < 4; k++)
@@ -1140,6 +1186,7 @@ namespace OgreFalls.EditorTools
             EditorApplication.update -= Tick;
             Storage.Off = false;
             SessionState.SetInt(SessionKey, 0);
+            System.Environment.SetEnvironmentVariable("OGREFALLS_DATA_DIR", null);
             if (kb != null) InputSystem.RemoveDevice(kb);
             if (Application.isBatchMode) EditorApplication.Exit(code);
             else EditorApplication.ExitPlaymode();
