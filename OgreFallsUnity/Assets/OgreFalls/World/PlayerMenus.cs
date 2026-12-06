@@ -49,16 +49,17 @@ namespace OgreFalls.World
             foreach (PartyClass c in System.Enum.GetValues(typeof(PartyClass)))
             {
                 var pick = c;
-                d.Options.Add((c.ToString(), () => NewGame(pick)));
+                d.Options.Add((c.ToString(), () => AskName(pick)));
             }
             d.Options.Add(("Back", TitleScreen));
             box.Show(d);
         }
 
         /// <summary>A fresh world with a new seed, ignoring the save (it is overwritten at the first save).</summary>
-        void NewGame(PartyClass c)
+        internal void NewGame(PartyClass c, string name = null)
         {
             defaultClass = c;
+            newName = name;
             world.Build(new System.Random().Next(1, int.MaxValue), true);
             // Spawn runs on the next frame (the build count changed) and makes a new character of this class.
         }
@@ -92,7 +93,7 @@ namespace OgreFalls.World
         {
             var d = new Dialog { Title = "You have fallen", Pauses = true };
             d.Lines.Add(message ?? "You were slain.");
-            d.Lines.Add($"Level {Me.Level} {cls}, {Me.Kills} creatures slain.");
+            d.Lines.Add($"{(string.IsNullOrEmpty(Me.Data.Name) ? "" : Me.Data.Name + ", ")}level {Me.Level} {cls}, {Me.Kills} creatures slain.");
             if (Storage.HasSave) d.Options.Add(("Wake at your last save", LoadLastSave));
             else d.Options.Add(("Wake on the road", WakeUp));
             d.Options.Add(("New adventure", ChooseClass));
@@ -132,7 +133,9 @@ namespace OgreFalls.World
             else if (t > 25f && autoShots == 2) { autoShots = 3; ScreenCapture.CaptureScreenshot("autoshot-world.png"); LogTerrain(); }
             else if (t > 26f && autoShots == 3) { autoShots = 4; if (Me != null) trade.Bag(); }
             else if (t > 27.5f && autoShots == 4) { autoShots = 5; ScreenCapture.CaptureScreenshot("autoshot-bag.png"); }
-            if (t > 30f) Application.Quit();
+            else if (t > 28.5f && autoShots == 5) { autoShots = 6; box.Close(); AskName(PartyClass.Warrior); }
+            else if (t > 30f && autoShots == 6) { autoShots = 7; ScreenCapture.CaptureScreenshot("autoshot-name.png"); }
+            if (t > 31.5f) Application.Quit();
         }
         int autoShots;
 
@@ -216,7 +219,7 @@ namespace OgreFalls.World
         Dialog CharacterSheet()
         {
             var d = quests.Sheet();
-            d.Title = $"Level {Me.Level} {cls}";
+            d.Title = string.IsNullOrEmpty(Me.Data.Name) ? $"Level {Me.Level} {cls}" : $"{Me.Data.Name}, level {Me.Level} {cls}";
             var flags = Me.Flags;
             int keys = new[] { "ice", "fire", "sea" }.Count(k => flags.Contains("emberkey:" + k));
             var held = new System.Collections.Generic.List<string>();

@@ -12,6 +12,7 @@ namespace OgreFalls
     {
         public int Version = 1;
         public int Seed;
+        public string Name = "";   // your hero's name (the raylib game doesn't know it, and ignores it)
         public int Hp, MaxHp, BaseAtk, BaseDef, Level, Xp, XpNext, Gold, Kills, Turn;
         public int Potions, Arrows, FireScrolls, ThunderScrolls, FrostScrolls, Elixirs;
         public int RecallScrolls = 0;          // read only from saves made before the Scroll of Return

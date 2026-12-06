@@ -113,6 +113,8 @@ namespace OgreFalls.World
             SaveData save = world.Maps.Save;
             cls = save != null ? save.PlayerClass : defaultClass;
             Me = save != null ? Fighter.From(save) : Fighter.New(cls, world.BuiltSeed);
+            if (save == null && !string.IsNullOrEmpty(newName)) Me.Data.Name = newName;   // a new adventure: the name you gave
+            newName = null;
             world.Maps.Adopt(Me.Data);
             world.Maps.LiveFlags = Me.Flags;
             trade = new Trade(Me, () => map, Say, box.Show, SaveGame);
@@ -140,6 +142,7 @@ namespace OgreFalls.World
                 if (string.IsNullOrEmpty(Me.Data.RecallKey)) { Me.Data.RecallKey = town.Key; Me.Data.RecallX = town.StartX; Me.Data.RecallZ = town.StartZ; }   // the Scroll of Return knows the way home
                 var middle = new Vector2(town.W / 2f, town.H / 2f) - pos;
                 if (middle.sqrMagnitude > 0.01f) yaw = yawTarget = GameSpace.YawOf(middle);
+                if (!string.IsNullOrEmpty(Me.Data.Name)) Say($"{Me.Data.Name} the {cls} sets out from {town.Name}.");
             }
             else
             {
@@ -375,7 +378,14 @@ namespace OgreFalls.World
         CharacterFigure MakeFigure(PartyClass c)
         {
             var m = classModels != null && (int)c < classModels.Length ? classModels[(int)c] : null;
-            if (m != null && m.prefab != null) return new CharacterFigure(m, FigureHeight, Wear(c));
+            if (m != null && m.prefab != null)
+            {
+                var fig = new CharacterFigure(m, FigureHeight, Wear(c));
+                // Your weapon in your hand, as your companions carry theirs: a sword, a bow, or a staff.
+                var held = CharacterLooks.For(c.ToString().ToLowerInvariant())?.Held;
+                if (held != null) fig.Hold(world.ModelFile(held.File), held);
+                return fig;
+            }
             // No model assigned: a plain stand-in of the right height.
             Debug.LogWarning($"OgreFalls: no model for the {c}; run OgreFalls > Set Up Project.");
             var stand = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -1037,7 +1047,7 @@ namespace OgreFalls.World
                 shadow = new GUIStyle(style);
                 shadow.normal.textColor = new Color(0, 0, 0, 0.7f);
             }
-            if (!flying && !cursorFree && box.Open == null) DrawCrosshair();
+            if (!flying && !cursorFree && box.Open == null && !Prompting) DrawCrosshair();
             if (Me != null) Hud();
             float h = style.fontSize * 2.2f;
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);

@@ -44,7 +44,7 @@ namespace OgreFalls.EditorTools
         }
 
         static int step, offTiles;
-        static NetLink fakeLink; static NetSnap coopSnap; static bool signsShown, aimedOk, startsInTown; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
+        static NetLink fakeLink; static NetSnap coopSnap; static bool signsShown, aimedOk, startsInTown, holdsWeapon, named; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
         static float began;
         static float stepStart;
         static Keyboard kb;
@@ -1067,8 +1067,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 107:   // a new adventure: you start inside your home town, not on the world map outside it
-                    player.defaultClass = PartyClass.Archer;
-                    world.Build(424242, true);
+                    player.NewGame(PartyClass.Archer, "Wren");   // as if you'd picked Archer and typed Wren
                     Goto(108);
                     return;
                 case 108:
@@ -1076,13 +1075,18 @@ namespace OgreFalls.EditorTools
                     if (t < 1.5f) return;
                     var home = world.Map.Places.Find(p => p.IsHome);
                     startsInTown = home != null && world.Current.Key == home.Key && player.Me.Level == 1 && player.Me.Data.RecallKey == home.Key;
+                    var heldThing = player.GetComponentsInChildren<Transform>(true).FirstOrDefault(tr => tr.name.StartsWith("Held "));
+                    holdsWeapon = heldThing != null && heldThing.GetComponentsInChildren<Renderer>().Length > 0;
+                    named = player.Me.Data.Name == "Wren" && player.MakeSave().Name == "Wren" && player.HeroName == "Wren";
+                    Log($"your hero is called {player.HeroName}; the save would say \"{player.MakeSave().Name}\"");
+                    Log($"your archer holds: {heldThing?.name ?? "nothing"}");
                     Log($"new adventure: starts on {world.Current.Key} ({world.Current.Name}), home is {home?.Key}, Scroll of Return bound to {player.Me.Data.RecallKey}");
                     Shot("play-13-new-adventure");
                     Goto(109);
                     return;
                 }
                 case 109:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, crosshair on the foe {aimedOk}, co-op {coopOk}, new adventure in town {startsInTown}, shop signs {signsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && aimedOk && startsInTown && coopOk && signsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, crosshair on the foe {aimedOk}, co-op {coopOk}, new adventure in town {startsInTown}, weapon in hand {holdsWeapon}, named {named}, shop signs {signsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && aimedOk && startsInTown && holdsWeapon && named && coopOk && signsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }

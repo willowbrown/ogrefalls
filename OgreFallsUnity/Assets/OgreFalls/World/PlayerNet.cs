@@ -381,7 +381,7 @@ namespace OgreFalls.World
             Prompt("Join a friend's game", $"Type the host's address (for example 192.168.1.20). Port {NetLink.Port} is used unless you add :port.", settings.LastHost, 60, addr =>
             {
                 if (addr == "") { TitleScreen(); return; }
-                Prompt("Your name", "What should the party call you?", settings.LastName == "" ? "Ally" : settings.LastName, 14, name => ChooseJoinClass(addr, CleanName(name)));
+                Prompt("Your name", "What should the party call you?", settings.LastName != "" ? settings.LastName : Me != null && !string.IsNullOrEmpty(Me.Data.Name) ? Me.Data.Name : "Ally", 14, name => ChooseJoinClass(addr, CleanName(name)));
             });
         }
 
