@@ -83,6 +83,7 @@ namespace OgreFalls.World
             if (world == null) world = FindAnyObjectByType<WorldBuilder>();
             if (cam == null) cam = Camera.main;
             settings = Storage.LoadSettings();
+            Voice.Off = Application.isBatchMode;
             if (!Application.isBatchMode) Sounds.Start(settings.Sound, settings.Volume);
             StartDisplay();
             if (cam != null)
@@ -314,7 +315,7 @@ namespace OgreFalls.World
         void UseInFront()
         {
             var who = life?.PersonNear(pos, 1.6f);
-            if (who != null) { if (!Business(who)) Say(Chat(who)); return; }
+            if (who != null) { TalkWith(who); return; }
             var f = GameSpace.YawDir(yaw);
             for (float d = 0.5f; d <= 1.2f; d += 0.1f)
             {
@@ -332,10 +333,8 @@ namespace OgreFalls.World
         {
             var who = life?.PersonNear(pos, reach);
             if (who == null) return null;
-            if (Business(who)) return box.Open?.Title;   // the innkeeper, a shopkeeper, the ferryman: their menu opens
-            string s = Chat(who);
-            Say(s);
-            return s;
+            TalkWith(who);
+            return box.Open != null ? box.Open.Title : message;   // the innkeeper, a shopkeeper, the ferryman: their menu opens
         }
 
         /// <summary>Doing something to the square in front: doors open, secret walls give way, house doors lead in.</summary>
@@ -408,6 +407,8 @@ namespace OgreFalls.World
             var mouse = Mouse.current;
             var pad = Gamepad.current;
             Sounds.Update();
+            Voice.Update();
+            UpdateTownTalk();
             AutoShot();
             DisplayKeys(kb);
             UpdateRumble(pad);

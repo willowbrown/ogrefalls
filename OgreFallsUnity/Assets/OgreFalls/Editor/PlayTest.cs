@@ -934,15 +934,41 @@ namespace OgreFalls.EditorTools
                     Shot("play-11-falls");
                     Goto(99);
                     return;
-                case 99:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                case 99:   // voices: a townsperson's words are read out in their voice, and the computer's speech really makes sound
+                {
+                    if (t < 0.3f) return;
+                    var home = world.Map.Places.Find(p => p.Kind == PlaceKind.Town && p.Continent == 0);
+                    player.TravelTo(home.Key);
+                    var v = world.Current.Npcs.Find(n => n.Role == NpcRole.Villager);
+                    Voice.LastWho = Voice.LastText = "";
+                    if (v != null && StandBeside(player, world.Current, v.X, v.Z)) player.TalkToNearest(1.6f);
+                    while (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);
+                    townVoice = Voice.LastWho.StartsWith("villager") && Voice.LastText.Length > 0 && !Voice.LastText.Contains("\"");
+                    Log($"{v?.Name} speaks as {Voice.LastWho}: \"{Voice.LastText}\"");
+                    Voice.Off = false;
+                    voiceMade = Voice.Made;
+                    Voice.Speak("The road east is not safe, traveller.", "innkeeper#3");
+                    Goto(100);
+                    return;
+                }
+                case 100:
+                    Voice.Update();
+                    if (Voice.Made == voiceMade && !Voice.Broken && t < 25f) return;
+                    spoke = Voice.Made > voiceMade;
+                    Log($"computer speech: made {Voice.Made - voiceMade} line(s) in {t:0.0} s, broken {Voice.Broken}");
+                    Voice.Stop();
+                    Voice.Off = true;
+                    Goto(101);
+                    return;
+                case 101:
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
         static bool doorOpened, picked, approached;
-        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune, remapped, fell, fallsShown;
+        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune, remapped, fell, fallsShown, townVoice, spoke; static int voiceMade;
         static Vector2Int chillFrom; static int chillDir; static float walkFree; static Enemy gnasher;
         static System.Collections.Generic.IEnumerable<(int x, int z)> Around(int cx, int cz, int r) { for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) yield return (x, z); }
         static string talkedTo, said;

@@ -209,6 +209,7 @@ namespace OgreFalls.World
                         {
                             e.Awake = true;
                             if (e.Has(Trait.Boss)) { Sounds.Play(Snd.Roar, 1f, 0f); BossSpiel(e); }
+                            else BattleCry(e, you, true);
                         }
                     }
                     else if (outdoors && d > 18f) { e.Awake = false; if (e.Def.Key == "oldgnasher") { e.Sink = 1f; e.SurfaceUntil = e.DiveUntil = 0f; } }
@@ -532,6 +533,7 @@ namespace OgreFalls.World
         void StrikeYou(Enemy e, Vector2 you)
         {
             Sounds.Play(Sounds.Attack(e), 0.85f, 0.08f, 1.2f - e.Def.Size * 0.3f);
+            BattleCry(e, you, false);
             if (rng.NextDouble() < 0.1) { Float(you, 1.05f, "miss", Grey); return; }
             int dmg = Fighter.Damage(e.Atk, Me.Defense, rng);
             if (e.Def.Key == "wraithlord" && e.Hp < e.MaxHp) e.Hp = Mathf.Min(e.MaxHp, e.Hp + Mathf.Max(1, dmg / 2));   // LifeDrain

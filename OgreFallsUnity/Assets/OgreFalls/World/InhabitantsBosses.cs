@@ -38,6 +38,7 @@ namespace OgreFalls.World
             if (ClassLine(s) != "") lines.Add(ClassLine(s));
             for (int i = 1; i < s.Spiel.Length; i++) lines.Add(s.Spiel[i]);
             say($"{e.Name}: \"{string.Join(" ", lines)}\"");
+            Voice.Speak(string.Join(" ", lines), e.Def.Key);
         }
 
         /// <summary>A boss is hurt: furious at two thirds, desperate at a third (and calls for help).</summary>
@@ -50,6 +51,7 @@ namespace OgreFalls.World
             e.SpecialCd = Mathf.Min(e.SpecialCd, 1.5f);
             string line = phase == 1 ? s.Furious : s.Desperate;
             string said = e.Def.Key == "oldgnasher" ? line : $"{e.Name}: \"{line}\"";
+            if (e.Def.Key != "oldgnasher") Voice.Speak(line, e.Def.Key);
             if (phase == 1) say(said + $" The {e.Name} is furious!");
             else { say(said); Summon(e, s.Minion, s.Minions); }
         }
