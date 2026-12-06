@@ -18,7 +18,11 @@ namespace OgreFalls.EditorTools
             AssetDatabase.SaveAssets();
             bool ok = Build(BuildTarget.StandaloneWindows64, "Builds/Windows/OgreFalls.exe");
             if (BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                // One app for Apple Silicon and Intel Macs.
+                EditorUserBuildSettings.SetPlatformSettings("Standalone", "OSXUniversal", "Architecture", "x64ARM64");
                 ok &= Build(BuildTarget.StandaloneOSX, "Builds/Mac/OgreFalls.app");
+            }
             else Debug.Log("OgreFalls build: no Mac Build Support module installed, so no Mac player.");
             if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
         }
