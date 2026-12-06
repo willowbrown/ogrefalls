@@ -447,52 +447,6 @@ namespace OgreFalls.World
 
         // ------------------------------------------------------------------ Gnasher's Reach (GameGnasher.cs)
 
-        Place reach;
-
-        /// <summary>
-        /// The stretch of Saltspray's shore facing Mount Kharun where Old Gnasher swims: not one of the world's places,
-        /// just a spot the guide and the quests can name. Worked out from the world the same way every time.
-        /// </summary>
-        Place GnasherReach
-        {
-            get
-            {
-                if (reach != null) return reach;
-                var gull = IslesPort;
-                var jetty = world.Landings[WorldGen.Saltspray];
-                var kharun = world.Places.First(p => p.Continent == 2 && p.Island == WorldGen.Kharun);
-                var land = new HashSet<(int, int)>();
-                var todo = new Queue<(int x, int z)>();
-                todo.Enqueue((gull.X, gull.Z)); land.Add((gull.X, gull.Z));
-                while (todo.Count > 0)
-                {
-                    var (x, z) = todo.Dequeue();
-                    for (int k = 0; k < 4; k++)
-                    {
-                        int nx = x + Dirs.DX[k], nz = z + Dirs.DZ[k];
-                        if (world.In(nx, nz) && world.Walkable(nx, nz) && world.Get(nx, nz) != Tile.Dock && land.Add((nx, nz))) todo.Enqueue((nx, nz));
-                    }
-                }
-                bool Sea(int x, int z) => world.In(x, z) && (world.Get(x, z) == Tile.Ocean || world.Get(x, z) == Tile.Water);
-                int OpenSea(int x, int z) { int n = 0; for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (Sea(x + dx, z + dz)) n++; return n; }
-                int Dist(int x, int z, int ax, int az) => Math.Abs(x - ax) + Math.Abs(z - az);
-                (int x, int z) best = (-1, -1);
-                double bestScore = double.MaxValue;
-                foreach (var (x, z) in land)
-                {
-                    bool coast = Enumerable.Range(0, 4).Any(k => Sea(x + Dirs.DX[k], z + Dirs.DZ[k]) && OpenSea(x + Dirs.DX[k], z + Dirs.DZ[k]) >= 6);
-                    if (!coast || Dist(x, z, jetty.DockX, jetty.DockZ) < 9 || Dist(x, z, gull.X, gull.Z) < 8) continue;
-                    if (gull.IsPort && Dist(x, z, gull.DockX, gull.DockZ) < 8) continue;
-                    double score = Math.Sqrt((x - kharun.X) * (x - kharun.X) + (z - kharun.Z) * (z - kharun.Z));
-                    if (score < bestScore) { bestScore = score; best = (x, z); }
-                }
-                if (best.x < 0) best = (jetty.LandX, jetty.LandZ);
-                return reach = new Place
-                {
-                    Index = 900, Name = "Gnasher's Reach", Kind = PlaceKind.Cave, X = best.x, Z = best.z,
-                    Continent = 2, Island = WorldGen.Saltspray, Tier = 23,
-                };
-            }
-        }
+        Place GnasherReach => GnasherSea.For(world).Reach;
     }
 }

@@ -528,6 +528,58 @@ namespace OgreFalls.EditorTools
                     foreach (var e in map.Enemies.ToArray()) if (e.Def.Key == "bandit" && e.Awake) life(player).Wound(e, e.Hp + 5);   // its men, so the climb out is quiet
                     if (box != null) player.ChooseOption(0);
                     bossDone = true;
+                    Goto(63);
+                    return;
+                }
+                case 63:   // the Cinder Queen, a few squares off: she spits liquid fire and the ground burns
+                {
+                    if (t < 0.3f) return;
+                    int px = Mathf.RoundToInt(pos.x), pz = Mathf.RoundToInt(pos.y);
+                    isleBoss = null;
+                    for (int r = 3; r <= 5 && isleBoss == null; r++)
+                        for (int k = 0; k < 8 && isleBoss == null; k++)
+                        {
+                            int x = px + Mathf.RoundToInt(Mathf.Cos(k * Mathf.PI / 4f) * r), z = pz + Mathf.RoundToInt(Mathf.Sin(k * Mathf.PI / 4f) * r);
+                            if (!map.In(x, z) || !map.Walkable(x, z) || !map.LineOfSight(px, pz, x, z)) continue;
+                            isleBoss = life(player).Bring("cinderqueen", new Vector2(x, z));
+                            player.FaceTowards(new Vector2(x, z));
+                        }
+                    player.Me.Hp = player.Me.MaxHp;
+                    if (isleBoss == null) { fireBurned = fistsCame = true; Log("no room for the Cinder Queen"); GotoLadder(player, map); return; }
+                    Goto(64);
+                    return;
+                }
+                case 64:
+                {
+                    if (t < 6f && life(player).Burning == 0) return;
+                    fireBurned = life(player).Burning > 0;
+                    Log($"Cinder Queen: {life(player).Burning} patches of burning ground after {t:0.0} s; your health {player.Me.Hp}/{player.Me.MaxHp}");
+                    Shot("play-8c-cinder");
+                    if (map.Enemies.Contains(isleBoss)) life(player).Wound(isleBoss, isleBoss.Hp + 5);
+                    if (player.OpenDialog != null) { Log($"\"{player.OpenDialog.Title}\""); player.ChooseOption(0); }
+                    // Morvanna, with two fire crystals beside her: desperate, she calls the titan's fists.
+                    var at = new Vector2(isleBoss.To.X, isleBoss.To.Y);
+                    isleBoss = life(player).Bring("morvanna", at);
+                    int ax = Mathf.RoundToInt(at.x), az = Mathf.RoundToInt(at.y), crystals = 0;
+                    for (int k = 0; k < 8 && crystals < 2; k++)
+                    {
+                        int x = ax + Dirs.DX[k % 4] * (1 + k / 4), z = az + Dirs.DZ[k % 4] * (1 + k / 4);
+                        if (map.In(x, z) && map.Walkable(x, z)) { life(player).Bring("firecrystal", new Vector2(x, z)); crystals++; }
+                    }
+                    player.Me.Hp = player.Me.MaxHp;
+                    life(player).Wound(isleBoss, Mathf.Max(1, isleBoss.Hp - isleBoss.MaxHp / 3 + 1));
+                    Goto(65);
+                    return;
+                }
+                case 65:
+                {
+                    if (t < 2.5f) return;
+                    fistsCame = life(player).FistsCalled > 0;
+                    Log($"Morvanna at phase {isleBoss.Phase}: {life(player).FistsCalled} titan's fists called; your health {player.Me.Hp}/{player.Me.MaxHp}");
+                    Shot("play-8d-fists");
+                    foreach (var e in map.Enemies.ToArray()) if (e != foe && (e.Awake || e.Def.Key == "firecrystal")) life(player).Wound(e, e.Hp + 5);
+                    if (player.OpenDialog != null) { Log($"\"{player.OpenDialog.Title}\""); player.ChooseOption(0); }
+                    player.Me.Hp = player.Me.MaxHp;
                     GotoLadder(player, map);
                     return;
                 }
@@ -640,7 +692,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 74:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && mapped && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && mapped && fireBurned && fistsCame && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -666,6 +718,8 @@ namespace OgreFalls.EditorTools
         static SideQuest quest;
         static bool questTaken, questPaid, questCounted, fallsShut;
         static bool hired, followed;
+        static Enemy isleBoss;
+        static bool fireBurned, fistsCame;
         static bool mapped;
         static List<Companion> stashed;
         static bool outOk, ferried, sailed, forgeShut, rowed;

@@ -122,6 +122,9 @@ namespace OgreFalls.World
             UpdateThings(you);
             UpdateShots(dt, you);
             UpdateParty(dt, you);
+            EnsureGnasher();
+            UpdateBurns(dt, you);
+            UpdateFists(you);
         }
 
         void UpdatePeople(float dt, Vector2 you)
@@ -205,12 +208,13 @@ namespace OgreFalls.World
                             if (e.Has(Trait.Boss)) BossSpiel(e);
                         }
                     }
-                    else if (outdoors && d > 18f) e.Awake = false;
+                    else if (outdoors && d > 18f) { e.Awake = false; if (e.Def.Key == "oldgnasher") { e.Sink = 1f; e.SurfaceUntil = e.DiveUntil = 0f; } }
                 }
 
                 if (e.Awake && !e.Has(Trait.Still) && time >= e.FrozenUntil)   // a frost scroll holds it still
                 {
                     bool los = map.LineOfSight(e.X, e.Z, tx, tz);
+                    HoundTrail(e);   // lava hounds leave fire behind them
                     if (e.Has(Trait.Boss) && BossThink(e, dt, tpos, d, los)) { e.X = Mathf.RoundToInt(e.To.X); e.Z = Mathf.RoundToInt(e.To.Y); Show(f, you, dt); continue; }
                     float reach = 0.42f + e.Def.Size * 0.38f + 0.27f;
                     if (e.Has(Trait.Ranged) && los && d > 2f && d < 8.5f && e.RangedCd <= 0)
@@ -330,6 +334,7 @@ namespace OgreFalls.World
             }
             float y = shape.WalkHeight(at.x, at.y);
             if (e.Has(Trait.Flying)) y += 0.55f - e.Def.Size / 2f + Mathf.Sin(time * 6f + f.Seed * 3f + e.Def.Size * 5f) * 0.07f;
+            if (e.Def.Key == "oldgnasher") { y -= e.Sink * 1.6f; f.Fig?.Root.SetActive(e.Sink < 0.95f); }
             float yaw = Facing(ref f.Yaw, ref f.Turned, V(e.From), at, at, you, true, dt);
             Place(f.Fig, f.Stand, GameSpace.ToUnity(at, y), yaw, e.Def.Size);
             f.Fig?.Animate(e.Has(Trait.Flying) ? 0f : Vector2.Distance(at, f.Last), dt, time - e.AttackAt);
@@ -475,6 +480,7 @@ namespace OgreFalls.World
         {
             var e = f.E;
             if (!foes.Contains(f)) return;
+            if (Submerged(e)) { Tell("Old Gnasher is under the water, out of reach!"); return; }
             e.Awake = true;
             e.Hp -= dmg;
             e.Hurt = 0.3f;
@@ -491,6 +497,7 @@ namespace OgreFalls.World
             f.Fig?.Destroy();
             if (f.Stand != null) { if (Application.isPlaying) Object.Destroy(f.Stand); else Object.DestroyImmediate(f.Stand); }
             Me.Kills++;
+            if (e.Def.Key == "oldgnasher") (e.X, e.Z) = GnasherShore(e);   // his treasure washes up on the shore
             int g = e.Def.GoldMax > 0 ? rng.Next(e.Def.GoldMin, e.Def.GoldMax + 1) : 0;
             if (g > 0)
             {

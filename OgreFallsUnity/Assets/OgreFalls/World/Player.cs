@@ -164,6 +164,7 @@ namespace OgreFalls.World
             life.Party = Me.Data.Party;
             life.ShowDialog = box.Show;
             life.SaveNow = SaveGame;
+            life.Shove = by => { pos = Slide(pos, by, b => HitsWall(b, BodyRadius)); };
             Explore();
             Say(m.Key == "world" ? "" : m.Name + ".");
         }
@@ -609,7 +610,7 @@ namespace OgreFalls.World
             var right = new Vector2(-f.y, f.x);
             var wish = f * fwd + right * side;
             if (wish.sqrMagnitude < 1e-4f) return;
-            float speed = WalkSpeed * analog * TerrainSpeed(map.Get(tileX, tileZ)) * (fwd < 0 ? 0.65f : 1f);
+            float speed = WalkSpeed * analog * TerrainSpeed(map.Get(tileX, tileZ)) * (fwd < 0 ? 0.65f : 1f) * (life != null && life.Chilled ? 0.55f : 1f);
             var delta = wish.normalized * speed * dt;
             var target = pos + delta;
             var np = Slide(pos, delta, b => HitsWall(b, BodyRadius) || (life != null && life.Blocks(pos, b, BodyRadius)));

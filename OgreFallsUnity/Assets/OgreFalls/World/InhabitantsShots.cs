@@ -343,6 +343,8 @@ namespace OgreFalls.World
                 Flash(s.Pos, new Color(1f, 0.6f, 0.3f), 0.35f);
                 int dmg = Fighter.Damage(e.Atk - 2, Me.Defense / 2, rng);
                 HurtYou(e, you, dmg);
+                if (e.Def.Key == "frostwisp" || e.Def.Key == "hrimfang") Chill(you, 2.5f);
+                if (e.Def.Key == "oldgnasher" && Me.Hp > 0) GnasherShove(e, you);
             };
             s.OnMate = c =>
             {

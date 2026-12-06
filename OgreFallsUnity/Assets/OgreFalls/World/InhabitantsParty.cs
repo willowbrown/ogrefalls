@@ -92,7 +92,7 @@ namespace OgreFalls.World
                 foreach (var f in foes)
                 {
                     var e = f.E;
-                    if (!e.Awake || !e.Live) continue;
+                    if (!e.Awake || !e.Live || Submerged(e)) continue;
                     float df = Vector2.Distance(V(e.To), pos);
                     if (df < 6.5f && df < near && map.LineOfSight(cx, cz, e.X, e.Z)) { near = df; foe = f; }
                 }

@@ -148,6 +148,13 @@ namespace OgreFalls.World
                         e.SpecialCd = e.Phase >= 1 ? 4f : 6f;
                     }
                     break;
+                case "cinderqueen":
+                    CinderSpit(e, you, d, los);
+                    break;
+                case "oldgnasher":
+                    return GnasherThink(e, dt, you, d);
+                case "morvanna":
+                    return MorvannaThink(e, you);
                 case "wraithlord":
                     if (e.SpecialCd <= 0 && e.Phase >= 1 && d < 9f && BlinkSpot(you) is Vector2 spot)
                     {
@@ -200,14 +207,14 @@ namespace OgreFalls.World
         }
 
         /// <summary>Damage to you from a creature; at 0 health you fall (and a boss has a last word).</summary>
-        void HurtYou(Enemy e, Vector2 you, int dmg)
+        void HurtYou(Enemy e, Vector2 you, int dmg, string by = null)
         {
             Me.Hp -= dmg;
             YouHurtAt = time;
             Float(you, 1.05f, "-" + dmg, Hurt);
             if (Me.Hp > 0) return;
             Me.Hp = 0;
-            Slain?.Invoke((e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}") + "." + Gloat(e));
+            Slain?.Invoke(e == null ? by ?? "something" : (e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}") + "." + Gloat(e));
         }
 
         // ------------------------------------------------------------------ rewards
