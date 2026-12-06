@@ -212,6 +212,7 @@ namespace OgreFalls.EditorTools
                                 player.StandAt(x, z, face);
                                 foe = e;
                                 foeStart = d;
+                                hpAtFoe = player.Me.Hp;
                             }
                         if (foe != null) break;
                     }
@@ -223,10 +224,31 @@ namespace OgreFalls.EditorTools
                     {
                         float d = Vector2.Distance(pos, new Vector2(foe.To.X, foe.To.Y));
                         approached = foe.Awake && d < foeStart - 1f;
-                        Log($"stood {foeStart:0.0} from a {foe.Def.Key}: 3 s later it is {(foe.Awake ? "awake" : "asleep")} and {d:0.0} away");
+                        Log($"stood {foeStart:0.0} from a {foe.Def.Key}: 3 s later it is {(foe.Awake ? "awake" : "asleep")} and {d:0.0} away; your health {hpAtFoe} -> {player.Me.Hp}");
                     }
                     else { approached = true; Log("no creature that moves on this level"); }
                     Shot("play-6b-foe");
+                    hpBefore = player.Me.Hp;
+                    killsBefore = player.Me.Kills;
+                    nextSwing = 0f;
+                    Goto(40);
+                    return;
+                case 40:   // fight it: face it and swing until it falls (or 15 s)
+                    bool gone = foe == null || !map.Enemies.Contains(foe);
+                    if (!gone && !player.IsDead && t < 15f)
+                    {
+                        if (Time.time >= nextSwing)
+                        {
+                            player.FaceTowards(new Vector2(foe.To.X, foe.To.Y));
+                            swings++;
+                            if (player.SwingNow() > 0) landed++;
+                            nextSwing = Time.time + 0.65f;
+                        }
+                        if (swings == 2 && !fightShot) { fightShot = true; Shot("play-6c-fight"); }
+                        return;
+                    }
+                    killed = foe == null || gone;
+                    Log(foe == null ? "no foe to fight" : $"fought the {foe.Def.Key}: {swings} swings, {landed} in reach; it is {(gone ? "slain" : $"still alive with {foe.Hp} hp")}; your health {hpBefore} -> {player.Me.Hp}, kills {killsBefore} -> {player.Me.Kills}, level {player.Me.Level}, gold {player.Me.Gold}{(player.IsDead ? " (you fell)" : "")}");
                     // Stand beside the ladder, facing it, and walk onto it: back out to the world.
                     for (int k = 0; k < 4; k++)
                         if (map.Walkable(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k]))
@@ -249,7 +271,7 @@ namespace OgreFalls.EditorTools
                     bool out_ = player.MapKey == "world";
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed ? 0 : 2);
                     return;
             }
         }
@@ -260,6 +282,9 @@ namespace OgreFalls.EditorTools
         static Item item;
         static Enemy foe;
         static float foeStart;
+        static int hpAtFoe, hpBefore, killsBefore, swings, landed;
+        static float nextSwing;
+        static bool killed, fightShot;
 
         static int DirTo(int dx, int dz)
         {

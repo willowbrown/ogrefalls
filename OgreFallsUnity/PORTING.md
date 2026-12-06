@@ -186,10 +186,40 @@ something in the dungeon (it must be picked up), and stands in a creature's sigh
 square closer).
 
 Not yet:
-- Fighting: no attacks either way, no hit points, deaths, loot, experience or levels. Creatures can't hurt you.
-- No bag: what you pick up isn't kept, and the gold isn't added. Your save isn't written.
+- No bag: gear you find isn't kept, and your save isn't written.
 - No shops, inn rest, hiring, ferries or boats, quests or the guide; talking only shows a line.
 - Boss specials, ranged attacks and spells, Old Gnasher, traps, and the party following you.
+
+## Fighting (first pass, done)
+
+`Fighter` is you in a fight: health, attack, defence, level, experience, gold and potions, read from your save (or
+each class's starting kit from `Game.NewGame` if there is none). The rules are `GamePlay.cs`'s.
+
+- **Your swing:** left click (or the controller's west button or right trigger), at most one every 0.6 s, plays your
+  attack. It reaches what's within arm's length and roughly in front (`FoesInArc`); a warrior cleaves through all of
+  them, anyone else hits the nearest. You miss 8% of the time, more against higher levels (up to 40%); a tenth of
+  your hits are critical (double). Damage is attack − armour + (−1 to 2), at least 1.
+- **Their blows:** a creature that reaches you strikes (every 1.35 s, 2 s if slow); one in ten misses. The Wraith Lord
+  heals by half of what he takes. Creatures that regenerate heal a little each second while awake.
+- **Deaths:** a slain creature drops its gold (picked up by walking over it), gives experience (`Bestiary.XpFor`) and
+  you level up as in the raylib game (health, attack and defence by class). A slain boss stays dead for this run.
+- **Potions:** F (or the controller's north button) drinks one: 20 + 3 per level. Gold, potions, arrows and fire
+  scrolls you pick up are now counted.
+- **On screen:** a health bar with your level, experience, gold and potions top left; numbers float up where blows
+  land ("miss" in grey, criticals in gold, yours in red); the screen flashes red when you're hit.
+- **Falling:** at 0 health you're told what killed you; 4 seconds later you wake at the world's start with full
+  health. (The raylib game shows its death screen and loads your last save: that waits for menus and saving.)
+
+**Checks:** the play test now faces the creature that came for it and swings until it falls, and checks that its
+blows took health off you. The health bar and floating numbers are drawn with `OnGUI`, which the test pictures don't
+capture, so they've only been checked by reading the code.
+
+Not yet:
+- Bows, spells and scrolls (an archer swings a knife for now), class abilities, and ranged attacks by creatures.
+- Boss specials (`BossBrain`: phases, the Bandit Lord's parry, summons), Old Gnasher, and boss rewards (the seal,
+  Ember Keys, the chart, the ending).
+- Companions, quests counting kills, the bag and gear (only your gear's bonuses from the save are used), saving.
+- Sounds for swings, hits and deaths, and enemies flinching or dying with an animation (they vanish).
 
 ### Look: still to do
 
@@ -202,7 +232,7 @@ Not yet:
 ## What's left, in order
 
 1. **World on screen:** the first pass is done (above), with towns, buildings, caves, dungeons, people, things and
-   creatures. Still to do: sealing, traps, and the "look: still to do" list.
+   creatures, and a first pass at fighting. Still to do: sealing, traps, and the "look: still to do" list.
 2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
    Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into

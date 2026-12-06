@@ -48,6 +48,12 @@ namespace OgreFalls.World
         FlyCamera fly;
         string message = "";
         float messageUntil, waterMsgAt, hintUntil;
+        float swingAt = -10f, attackReady, slainAt = -10f;
+        const float MeleeCooldown = 0.6f;
+
+        /// <summary>You in a fight: health, level, gold and potions (read from your save; nothing is written back yet).</summary>
+        internal Fighter Me { get; private set; }
+        public bool IsDead => Me != null && Me.Dead;
 
         public Vector2 GamePosition => pos;
         public float Yaw => yaw;
@@ -83,6 +89,8 @@ namespace OgreFalls.World
             fade = 0f;
             SaveData save = world.Maps.Save;
             cls = save != null ? save.PlayerClass : defaultClass;
+            Me = save != null ? Fighter.From(save) : Fighter.New(cls);
+            slainAt = -10f;
 
             figure?.Destroy();
             figure = MakeFigure(cls);
@@ -129,6 +137,8 @@ namespace OgreFalls.World
             if (m.Style != MapStyle.Outdoor) camDist = Mathf.Min(camDist, 1.4f);
             life?.Destroy();
             life = new Inhabitants(world, m, shape, Say);
+            life.Me = Me;
+            life.Slain = Slain;
             Say(m.Key == "world" ? "" : m.Name + ".");
         }
 
@@ -335,9 +345,18 @@ namespace OgreFalls.World
                 HandleMouse(mouse);
                 TurnKeys(kb, pad, dt);
                 if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
-                Movement(kb, pad, dt);
-                bool use = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
-                if (use && !Travelling) UseInFront();
+                if (!IsDead)
+                {
+                    Movement(kb, pad, dt);
+                    bool use = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+                    if (use && !Travelling) UseInFront();
+                    bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && !cursorFree && !mouse.rightButton.isPressed)
+                        || (pad != null && (pad.buttonWest.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame));
+                    if (attack) Attack();
+                    bool drink = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
+                    if (drink) Drink();
+                }
+                else if (time - slainAt > 4f) WakeUp();
             }
 
             yaw += (yawTarget - yaw) * Mathf.Min(1f, dt * 12f);
@@ -349,7 +368,7 @@ namespace OgreFalls.World
             float jumpY = HopHeight(time - jumpAt);
 
             figure.Root.transform.SetPositionAndRotation(GameSpace.ToUnity(pos, footY + jumpY), Quaternion.Euler(0f, yaw, 0f));
-            figure.Animate(Vector2.Distance(pos, lastPos), dt);
+            figure.Animate(Vector2.Distance(pos, lastPos), dt, time - swingAt);
             life?.Update(dt, pos);
             figure.SetVisible(camDist > 0.5f);   // pulled right in, the view is through your eyes
             lastPos = pos;
@@ -627,6 +646,54 @@ namespace OgreFalls.World
 
         // ------------------------------------------------------------------ messages
 
+        // ------------------------------------------------------------------ fighting (GamePlay.cs, Realtime.PrimaryAttack)
+
+        /// <summary>A swing at what's in front of you, at most one every 0.6 s.</summary>
+        void Attack()
+        {
+            if (time < attackReady || life == null) return;
+            attackReady = time + MeleeCooldown;
+            swingAt = time;
+            life.Swing(pos, GameSpace.YawDir(yaw), BodyRadius);
+        }
+
+        /// <summary>For tests: turn to face a point (game coordinates).</summary>
+        public void FaceTowards(Vector2 p) { yaw = yawTarget = GameSpace.YawOf(p - pos); }
+
+        /// <summary>For tests: swing now, whatever the cooldown. Returns how many foes were in reach.</summary>
+        public int SwingNow()
+        {
+            if (life == null || IsDead) return 0;
+            attackReady = time + MeleeCooldown;
+            swingAt = time;
+            return life.Swing(pos, GameSpace.YawDir(yaw), BodyRadius);
+        }
+
+        void Drink()
+        {
+            string s = Me.DrinkPotion(out int healed);
+            if (s != null) Say(s);
+        }
+
+        void Slain(string killer)
+        {
+            slainAt = time;
+            Say($"You were slain by {killer}.");
+        }
+
+        /// <summary>
+        /// After you fall you wake at the world's start with your health back. (The raylib game shows its death screen
+        /// and loads your last save; the Unity version has no menus or saving yet.)
+        /// </summary>
+        void WakeUp()
+        {
+            Me.Hp = Me.MaxHp;
+            slainAt = -10f;
+            TravelTo("world");
+            yaw = yawTarget = world.StartYaw;
+            Say("You come to on the road, your wounds bound. (Dying will load your last save once saving is ported.)");
+        }
+
         void Say(string text)
         {
             message = text;
@@ -659,16 +726,63 @@ namespace OgreFalls.World
                 GUI.DrawTexture(new Rect(c.x - 1, c.y - 1, 3, 3), Texture2D.whiteTexture);
                 GUI.color = Color.white;
             }
+            if (Me != null) Hud();
             float h = style.fontSize * 2.2f;
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · Space jump · E use (doors) · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · F potion · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
             if (fade > 0f)
             {
                 GUI.color = new Color(0, 0, 0, fade);
                 GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
                 GUI.color = Color.white;
+            }
+        }
+
+
+        GUIStyle hudStyle, floatStyle;
+
+        /// <summary>Your health bar and what you carry, top left; numbers floating up from blows; red when you're hit.</summary>
+        void Hud()
+        {
+            if (hudStyle == null)
+            {
+                hudStyle = new GUIStyle(style) { alignment = TextAnchor.MiddleLeft, wordWrap = false, fontSize = Mathf.Max(12, style.fontSize * 4 / 5) };
+                floatStyle = new GUIStyle(style) { wordWrap = false, fontStyle = FontStyle.Bold };
+            }
+            float s = hudStyle.fontSize;
+            var bar = new Rect(s, s, s * 13f, s * 1.3f);
+            GUI.color = new Color(0f, 0f, 0f, 0.55f);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = new Color(0.72f, 0.1f, 0.08f, 0.95f);
+            GUI.DrawTexture(new Rect(bar.x + 2, bar.y + 2, (bar.width - 4) * Mathf.Clamp01(Me.Hp / (float)Me.MaxHp), bar.height - 4), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(bar.x + s * 0.4f, bar.y, bar.width, bar.height), $"{Me.Hp} / {Me.MaxHp}", hudStyle);
+            GUI.Label(new Rect(bar.x, bar.yMax + s * 0.2f, s * 40f, s * 1.4f),
+                $"Level {Me.Level}   XP {Me.Xp}/{Me.XpNext}   Gold {Me.Gold}   Potions {Me.Potions} (F)", hudStyle);
+
+            if (life != null)
+            {
+                foreach (var (at, text, colour, born) in life.Floats)
+                {
+                    float age = life.Time - born;
+                    if (age > 1.2f || age < 0f) continue;
+                    var sp = cam.WorldToScreenPoint(at + Vector3.up * age * 0.5f);
+                    if (sp.z <= 0f) continue;
+                    floatStyle.normal.textColor = new Color(0f, 0f, 0f, 0.7f * (1f - age / 1.2f));
+                    var r = new Rect(sp.x - 60f, Screen.height - sp.y - 20f, 120f, 40f);
+                    GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), text, floatStyle);
+                    floatStyle.normal.textColor = new Color(colour.r, colour.g, colour.b, 1f - age / 1.2f);
+                    GUI.Label(r, text, floatStyle);
+                }
+                float hurt = life.Time - life.YouHurtAt;
+                if (hurt < 0.35f || IsDead)
+                {
+                    GUI.color = new Color(0.6f, 0f, 0f, IsDead ? 0.35f : 0.25f * (1f - hurt / 0.35f));
+                    GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                }
             }
         }
 

@@ -10,8 +10,8 @@ namespace OgreFalls.World
     /// from square to square and turn to look at you (GamePlay.NpcsWander, Voxel.Facing); potions, scrolls, arrows and the
     /// Captain's Seal hover and spin, gold and chests lie on the ground (Props3D.cs) and you pick them up by walking onto
     /// them; creatures wake when they see you, come for you along the shortest way and strike when they reach you
-    /// (Realtime.UpdateEnemies), at the same speeds. There is no fighting in the Unity version yet, so their blows do
-    /// nothing and they can't be hurt.
+    /// (Realtime.UpdateEnemies), at the same speeds. You fight them with the rules of GamePlay.cs (Swing, StrikeYou, Kill):
+    /// they miss, hit, die, drop gold and give you experience.
     /// </summary>
     sealed class Inhabitants
     {
@@ -30,7 +30,7 @@ namespace OgreFalls.World
         readonly System.Random rng;
         float time, npcAnim = 1f, wanderClock, wakeClock, flowClock, toldAt = -100f;
         int[,] flow;
-        bool toldNoFighting;
+        float regenClock;
 
         const float PersonHeight = 0.84f, ShowFoesWithin = 40f, HideFoesBeyond = 50f;
 
@@ -178,12 +178,15 @@ namespace OgreFalls.World
             int yx = Mathf.RoundToInt(you.x), yz = Mathf.RoundToInt(you.y);
             if ((flowClock -= dt) <= 0 || flow == null) { flow = map.DistanceMap(yx, yz, 30); flowClock = 0.35f; }
             bool outdoors = map.Key == "world";
+            bool second = (regenClock += dt) >= 1f;
+            if (second) regenClock -= 1f;
             foreach (var f in foes)
             {
                 var e = f.E;
                 if (!e.Live) { e.From = e.To = new Num.Vector2(e.X, e.Z); e.Live = true; e.AtkCd = 1f; e.RangedCd = 2f; }
                 e.From = e.To;
                 e.AtkCd -= dt; e.RangedCd -= dt;
+                if (second && e.Awake && e.Has(Trait.Regen) && e.Hp < e.MaxHp) e.Hp = Mathf.Min(e.MaxHp, e.Hp + Mathf.Max(2, e.MaxHp / 40));
                 var pos = V(e.To);
                 float d = Vector2.Distance(you, pos);
 
@@ -239,8 +242,7 @@ namespace OgreFalls.World
                     {
                         e.AtkCd = e.Has(Trait.Slow) ? 2f : 1.35f;
                         e.AttackAt = time;
-                        Tell(toldNoFighting ? $"The {e.Name} strikes at you." : $"The {e.Name} strikes at you. (There's no fighting in the Unity version yet: it can't hurt you.)");
-                        toldNoFighting = true;
+                        if (Me != null && !Me.Dead) StrikeYou(e, you);
                     }
                     e.X = Mathf.RoundToInt(e.To.X); e.Z = Mathf.RoundToInt(e.To.Y);
                 }
@@ -380,6 +382,103 @@ namespace OgreFalls.World
             return $"{n.Name}: \"{line}\"";
         }
 
+        // ------------------------------------------------------------------ fighting (GamePlay.cs)
+
+        /// <summary>You, in a fight. Null when nobody is playing (WorldShots): then blows land on nobody.</summary>
+        public Fighter Me;
+        /// <summary>Called when you fall, with what killed you.</summary>
+        public System.Action<string> Slain;
+        /// <summary>Numbers and words floating up from where a blow landed (Unity position, text, colour, when).</summary>
+        public readonly List<(Vector3 at, string text, Color colour, float born)> Floats = new List<(Vector3, string, Color, float)>();
+        public float Time => time;
+        public float YouHurtAt { get; private set; } = -10f;
+
+        static readonly Color Grey = new Color(0.75f, 0.75f, 0.75f), Gold = new Color(1f, 0.82f, 0.3f), Hurt = new Color(1f, 0.35f, 0.3f);
+
+        void Float(Vector2 game, float above, string text, Color c)
+        {
+            Floats.Add((GameSpace.ToUnity(game, shape.WalkHeight(game.x, game.y) + above), text, c, time));
+            if (Floats.Count > 24) Floats.RemoveAt(0);
+        }
+
+        static float LabelHeight(Enemy e) => Mathf.Min(0.95f, e.Def.Size * 0.85f) + 0.25f;
+
+        /// <summary>
+        /// Your melee swing (Realtime.PrimaryAttack): everything within arm's reach and roughly in front of you; a
+        /// warrior's blow cleaves through all of them, anyone else's lands on the nearest. Returns how many were in reach.
+        /// </summary>
+        public int Swing(Vector2 you, Vector2 facing, float bodyRadius)
+        {
+            if (Me == null || Me.Dead) return 0;
+            var inReach = new List<(Foe f, float d)>();
+            foreach (var f in foes)
+            {
+                if (!f.E.Live) continue;
+                var d = V(f.E.To) - you;
+                float len = d.magnitude, reach = 0.6f + f.E.Def.Size * 0.4f + bodyRadius;
+                if (len <= reach && (len < 0.25f || Vector2.Dot(d / len, facing) > 0.3f)) inReach.Add((f, len));
+            }
+            inReach.Sort((a, b) => a.d.CompareTo(b.d));
+            if (Me.Class == PartyClass.Warrior) foreach (var (f, _) in inReach) YouStrike(f);
+            else if (inReach.Count > 0) YouStrike(inReach[0].f);
+            return inReach.Count;
+        }
+
+        void YouStrike(Foe f)
+        {
+            var e = f.E;
+            e.Awake = true;
+            double miss = Mathf.Min(0.4f, 0.08f + Mathf.Max(0, e.Level - Me.Level) * 0.03f);
+            if (rng.NextDouble() < miss) { Float(V(e.To), LabelHeight(e), "miss", Grey); return; }
+            int dmg = Fighter.Damage(Me.Attack, e.Armor, rng);
+            bool crit = rng.NextDouble() < 0.1;
+            if (crit) dmg *= 2;
+            e.Hp -= dmg;
+            e.Hurt = 0.3f;
+            Float(V(e.To), LabelHeight(e), dmg.ToString(), crit ? Gold : Color.white);
+            if (e.Hp <= 0) Kill(f);
+        }
+
+        void Kill(Foe f)
+        {
+            var e = f.E;
+            map.Enemies.Remove(e);
+            foes.Remove(f);
+            f.Fig?.Destroy();
+            if (f.Stand != null) { if (Application.isPlaying) Object.Destroy(f.Stand); else Object.DestroyImmediate(f.Stand); }
+            Me.Kills++;
+            int g = e.Def.GoldMax > 0 ? rng.Next(e.Def.GoldMin, e.Def.GoldMax + 1) : 0;
+            if (g > 0)
+            {
+                var it = new Item { Kind = ItemKind.Gold, X = e.X, Z = e.Z, Amount = g };
+                map.Items.Add(it);
+                things.Add(new Thing { It = it, Go = ItemObject(it) });
+            }
+            int gain = Bestiary.XpFor(e, Me.Level);
+            string level = Me.GainXp(gain);
+            string told = $"The {e.Name} is slain! (+{gain} xp)";
+            if (e.Has(Trait.Boss))
+            {
+                world.Maps.Save?.Flags.Add("slain:" + e.Def.Key);   // kept for this run only: the save isn't written yet
+                told += $" With the {e.Name} dead, {map.Place?.Name ?? "this place"} falls quiet.";
+            }
+            say(level != null ? told + " " + level : told);
+        }
+
+        /// <summary>A creature's blow at you (GamePlay.EnemyAttack): it misses one time in ten.</summary>
+        void StrikeYou(Enemy e, Vector2 you)
+        {
+            if (rng.NextDouble() < 0.1) { Float(you, 1.05f, "miss", Grey); return; }
+            int dmg = Fighter.Damage(e.Atk, Me.Defense, rng);
+            Me.Hp -= dmg;
+            YouHurtAt = time;
+            Float(you, 1.05f, "-" + dmg, Hurt);
+            if (e.Def.Key == "wraithlord" && e.Hp < e.MaxHp) e.Hp = Mathf.Min(e.MaxHp, e.Hp + Mathf.Max(1, dmg / 2));   // LifeDrain
+            if (Me.Hp > 0) return;
+            Me.Hp = 0;
+            Slain?.Invoke(e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}");
+        }
+
         // ------------------------------------------------------------------ things lying about
 
         void UpdateThings(Vector2 you)
@@ -397,7 +496,7 @@ namespace OgreFalls.World
             }
         }
 
-        /// <summary>Picks up whatever lies on a square (the Unity version has no bag yet: you're only told what it was).</summary>
+        /// <summary>Picks up whatever lies on a square: gold, potions, arrows and scrolls are counted (gear and the bag aren't ported yet).</summary>
         public void PickUp(int x, int z)
         {
             for (int i = things.Count - 1; i >= 0; i--)
@@ -410,12 +509,18 @@ namespace OgreFalls.World
                 things.RemoveAt(i);
                 switch (t.It.Kind)
                 {
-                    case ItemKind.Potion: say("You find a healing potion."); break;
-                    case ItemKind.Gold: say($"You pick up {t.It.Amount} gold."); break;
-                    case ItemKind.Arrows: say($"You find {t.It.Amount} arrows."); break;
-                    case ItemKind.FireScroll: say("You find a fire scroll."); break;
+                    case ItemKind.Potion: if (Me != null) Me.Potions++; say("You find a healing potion."); break;
+                    case ItemKind.Gold: if (Me != null) Me.Gold += t.It.Amount; say($"You pick up {t.It.Amount} gold."); break;
+                    case ItemKind.Arrows: if (Me != null) Me.Arrows += t.It.Amount; say($"You find {t.It.Amount} arrows."); break;
+                    case ItemKind.FireScroll: if (Me != null) Me.FireScrolls++; say("You find a fire scroll."); break;
                     case ItemKind.Seal: say("You have the Captain's Seal!"); break;
-                    case ItemKind.Chest: say($"You open the chest and find {rng.Next(10, 31) * Mathf.Max(1, map.Tier)} gold."); break;
+                    case ItemKind.Chest:
+                    {
+                        int g = rng.Next(10, 31) * Mathf.Max(1, map.Tier);
+                        if (Me != null) Me.Gold += g;
+                        say($"You open the chest and find {g} gold.");
+                        break;
+                    }
                 }
             }
         }
