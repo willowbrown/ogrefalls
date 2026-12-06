@@ -115,7 +115,7 @@ hold it and push the right stick to zoom smoothly.
 speed, a 90° turn, the jump height, and a 12-second walk that must never end up on a tile you can't walk on.
 
 Not yet:
-- There's no aiming or attacking, no held weapons, no remapping of controller buttons, and no pause menu.
+- No held weapons and no remapping of controller buttons.
 
 ## Towns, buildings, caves and dungeons (first pass, done)
 
@@ -152,8 +152,6 @@ dungeon level (from the ladder, the ladder, a door, the stairwell). The play tes
 door (it must open) and climbs the ladder (it must end up back on the world).
 
 Not yet:
-- Sealing: the final place and the Shattered Isles aren't closed off (`SealedFalls`, `IsleSealed`).
-- Traps don't spring (hidden traps look like floor).
 - As in the raylib game, the shop counter isn't solid: you can walk through it.
 - Caves are lit only by your torch and their crystals, so big chambers fade into the dark.
 
@@ -186,8 +184,7 @@ something in the dungeon (it must be picked up), and stands in a creature's sigh
 square closer).
 
 Not yet:
-- No hiring; talking to recruits only shows a line.
-- Traps, Old Gnasher diving, and the party following you.
+- Creatures vanish when they die (no death animation).
 
 ## Fighting (first pass, done)
 
@@ -214,8 +211,7 @@ blows took health off you. The health bar and floating numbers are drawn with `O
 capture, so they've only been checked by reading the code.
 
 Not yet:
-- Companions.
-- Sounds for swings, hits and deaths, and enemies flinching or dying with an animation (they vanish).
+- Enemies flinching or dying with an animation (they vanish).
 
 ## Saving, the bag and shops (first pass, done)
 
@@ -248,8 +244,6 @@ Not yet:
 - Haggling, loyal-customer discounts and the keepers' chatter (`ShopTalk.cs`); the Blessing of Valor (not offered).
 - Food and gems (`GameGoods.cs`): they're kept and shown in the bag, but you can't eat, buy or sell them.
 - The Scroll of Return can't be read yet, and the bag is a list, not the raylib game's grid of icons.
-- Loading from a menu: the game loads your save when it starts, as before; dying still wakes you at the world's
-  start rather than loading your last save.
 
 ## Bows, spells and scrolls (first pass, done)
 
@@ -279,10 +273,10 @@ arrow and scroll must be used up.
 Not yet:
 - Not checked by the test: thunder and frost scrolls, a cleric's Heal, and creatures' shots at you (the code is
   ported, but no test or screenshot covers them yet).
-- No sounds; arrows and fireballs are plain shapes (an arrow is a thin stick, a fireball a glowing ball).
+- Arrows and fireballs are plain shapes (an arrow is a thin stick, a fireball a glowing ball).
 - Aiming has no auto-aim: small creatures close by can be under the crosshair. Raise or lower it with the mouse
   or Page Up and Page Down.
-- Companions' shots and the Scroll of Return (R).
+- The Scroll of Return (R).
 
 ## Bosses (first pass, done)
 
@@ -314,10 +308,9 @@ the raylib game.
   flag is set and its box is open.
 
 Not yet:
-- The Cinder Queen's burning ground, Old Gnasher's diving and Morvanna's titan fists and crystal shield. These three
-  fight as plain bosses with phases, speeches and helpers.
 - The raylib victory screen after the Ogre King, and the closing story after Morvanna. A box stands in for each.
-- Only the Bandit Lord is tested. The slams, venom fan and blink are ported but no test covers them.
+- Only the Bandit Lord, the Cinder Queen and Morvanna are tested. The slams, venom fan and blink are ported but no
+  test covers them.
 
 ## Ferries, sailing and the Forge gates (first pass, done)
 
@@ -374,11 +367,63 @@ Not yet:
   - Step 41, in the Old Keep: a spider and 8 skeletons and zombies finish "Restless Bones" (the spider doesn't count).
 
 Not yet:
-- No map (M) yet, so "marked on your map" places are remembered but not shown.
 - The ! and ? are drawn with OnGUI, which the test pictures don't capture. They've been checked only through
   `Questbook.Mark`.
 - Carrying a letter and handing it to a port's innkeeper is ported but not tested.
-- No sounds for taking or finishing a task.
+
+## Companions (first pass, done)
+
+`World/InhabitantsParty.cs` ports `Realtime.UpdateCompanions`, `GamePlay.TryHeal`, `EnemyAttackCompanion` and
+`HurtCompanion`. Hire recruits at an inn (talk to them, or **P** for your party). They follow two abreast a little
+behind you and regroup if they fall far behind or get stuck. Warriors and clerics strike, archers shoot arrows, mages
+throw fire bolts, and a cleric heals whoever is hurt worst. Creatures go for whichever of you is nearest (bosses
+always want you). A companion at 0 health falls for good, as in the raylib game. They level up with you.
+
+**Play test:** hires a recruit at the inn (steps 50–51) and checks that the party follows you down into the dungeon (step 32).
+
+## The map (first pass, done)
+
+`World/MapView.cs` ports `GameUi.DrawMinimap` and `GamePlay.UpdateExplored`. **M** shows it in the corner, M again
+makes it big, M again hides it; **[** and **]** zoom. Only what you've seen is drawn (saved with your game), plus the
+places townsfolk have told you about; the place they sent you to blinks in gold. Creatures you can see are red
+(bosses orange), companions green, and you're a yellow arrow. The world map shows the old lands or the Isles, one at
+a time. **Play test:** after the dungeon, the picture of what you've seen must cover the world around you.
+
+## The Isles' bosses (first pass, done)
+
+`World/InhabitantsHazards.cs` ports `GameCinder`, `GameGnasher` and `GameForge`:
+- **The Cinder Queen** spits fire that leaves burning ground; lava hounds leave a burning trail. The fireproof cloak
+  (the `cloak` flag) keeps you from burning.
+- **Old Gnasher** swims off Saltspray's shore, dives and rises, shoves you with his spouts and can't be hit while
+  under water. His treasure washes up on the shore.
+- **Morvanna** calls titan's fists down on you in her later phases. Frost wisps and Jarl Hrimfang chill you (you walk
+  slower).
+
+**Play test:** steps 63–65 fight the Cinder Queen (her fire must leave burning ground) and Morvanna (fists must come).
+Old Gnasher and the chill are ported but not tested.
+
+## Traps (first pass, done)
+
+Hidden spike traps look like floor. Stepping on one hurts you and shows it from then on; each step you take has a
+one-in-four chance of spotting each hidden trap next to you. **Play test:** steps 66–68 walk onto a trap.
+
+## Menus (first pass, done)
+
+`World/PlayerMenus.cs`: the title screen (carry on with your save, or a new adventure as any class), **Esc** or
+Start pauses (resume, save, controls, title screen, save and quit), the death screen (wake at your last save, or
+start over) and **I** for your character sheet (stats, keys and seal, companions, your next step and tasks). The
+title and pause menus stop the world. **Play test:** opens the sheet, pauses and resumes.
+
+## Sound (first pass, done)
+
+`Core/Sfx.cs` is the raylib `Sfx.cs` without raylib: all 51 sounds and the two 16-second background loops are made
+from numbers, so there are no audio files. `World/Sounds.cs` makes them on a background thread when the game starts
+(about a second), turns them into `AudioClip`s, and plays them from a pool of voices. The echoing cave copies are made
+the same way as in the raylib game (no Reverb Zone). Swings, hits, crits, deaths, creatures' attacks, shots and
+scrolls, doors, stairs, traps, pickups, shops, potions, level-ups, footsteps and boss roars all sound. **V** cycles
+all sound / no music / silent and **-** and **=** set the volume, saved in `settings.json` as before.
+**Play test:** makes every sound and the outdoor loop and checks them (batch mode has no audio device, so playing them is
+only checked in a build).
 
 ### Look: still to do
 
@@ -390,20 +435,15 @@ Not yet:
 
 ## What's left, in order
 
-1. **World on screen:** the first pass is done (above), with towns, buildings, caves, dungeons, people, things and
-   creatures, and a first pass at fighting. Still to do: sealing, traps, and the "look: still to do" list.
-2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
-   Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
-3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into
-   Core and keep a thin `MonoBehaviour` that drives them each frame. Then
-   `ShopTalk`, `GameBag`, `GameGoods`, `GameIsles`, `GameCinder`, `GameForge` and `GameGnasher` follow.
-4. **Characters:** the `.glb` models are in (`CharacterFigure`, `CharacterLooks`). Still to do: `Voxel` (the classic
-   figures), and fighting moves beyond the one attack clip.
-5. **UI:** HUD, bag, map, character sheet, shops, dialogue, title and pause menus (`GameUi`, `Art`, `ArtIcons`,
-   `ArtWorld`, `Lineup`).
-6. **Sound:** `Sfx.cs` makes every sound in code; feed its samples to `AudioClip.Create`, with an Audio Reverb Zone
-   for the cave echo.
-7. **Voices:** `System.Speech` is Windows-only. Pick pre-recorded clips or a cross-platform TTS plugin.
-8. **Co-op:** `Net.cs` / `GameNet.cs` (TCP 7777) can keep their sockets, but switch System.Text.Json to Newtonsoft.
+1. **World on screen:** the "look: still to do" list, death animations, and Ogre Falls' waterfall.
+2. **Player:** held weapons, the Controller page for remapping buttons, and window and fullscreen settings
+   (`GameWindow`).
+3. **Odds and ends of the raylib game:** haggling and the keepers' chatter (`ShopTalk`), food and gems (`GameGoods`),
+   the Scroll of Return, the bag's grid of icons, the victory screen after the Ogre King and the closing story after
+   Morvanna.
+4. **Characters:** `Voxel` (the classic figures), and fighting moves beyond the one attack clip.
+5. **Voices:** `System.Speech` is Windows-only. Pick pre-recorded clips or a cross-platform TTS plugin.
+6. **Co-op:** `Net.cs` / `GameNet.cs` (TCP 7777) can keep their sockets, but switch System.Text.Json to Newtonsoft.
    A Unity build won't play co-op with 6.0.1.
-9. **Builds:** Windows and macOS (Apple Silicon + Intel) players, replacing `make-mac-app.ps1` and the Inno Setup installer.
+7. **Builds:** Windows and macOS players are built with **OgreFalls › Build Players** (see below); an installer like
+   6.0.1's Inno Setup one is still to do.

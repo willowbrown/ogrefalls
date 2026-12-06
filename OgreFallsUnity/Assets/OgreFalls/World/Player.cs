@@ -15,7 +15,7 @@ namespace OgreFalls.World
     /// L3 auto-runs, R3 steps the zoom (or hold it and push the right stick). F1 switches to the free camera, F12 saves
     /// a screenshot.
     /// </summary>
-    public sealed class Player : MonoBehaviour
+    public sealed partial class Player : MonoBehaviour
     {
         public WorldBuilder world;
         public Camera cam;
@@ -51,6 +51,8 @@ namespace OgreFalls.World
         string message = "";
         float messageUntil, waterMsgAt, hintUntil;
         float swingAt = -10f, attackReady, slainAt = -10f;
+        Settings settings = new Settings();
+        float stepSound;
         const float MeleeCooldown = 0.6f;
 
         /// <summary>You in a fight: health, level, gold and potions (read from your save; nothing is written back yet).</summary>
@@ -77,6 +79,8 @@ namespace OgreFalls.World
         {
             if (world == null) world = FindAnyObjectByType<WorldBuilder>();
             if (cam == null) cam = Camera.main;
+            settings = Storage.LoadSettings();
+            if (!Application.isBatchMode) Sounds.Start(settings.Sound, settings.Volume);
             if (cam != null)
             {
                 fly = cam.GetComponent<FlyCamera>();
@@ -150,6 +154,7 @@ namespace OgreFalls.World
             shape = world.CurrentShape;
             pos = lastPos = at;
             yaw = yawTarget = dir * 90f;
+            Sounds.SetOutdoor(m.Style is MapStyle.Outdoor or MapStyle.Interior);
             pitch = pitchTarget = 0f;
             tileX = Mathf.RoundToInt(pos.x); tileZ = Mathf.RoundToInt(pos.y);   // the square you arrive on doesn't trigger
             footY = shape.WalkHeight(pos.x, pos.y);
@@ -284,6 +289,7 @@ namespace OgreFalls.World
 
         void GoUp()
         {
+            Sounds.Play(Snd.Stairs);
             int n = LevelNumber;
             if (n <= 1) { LeaveToWorld(); return; }
             var up = world.Maps.Get($"{Here.Key}/L{n - 1}");
@@ -292,6 +298,7 @@ namespace OgreFalls.World
 
         void GoDown()
         {
+            Sounds.Play(Snd.Stairs);
             var down = world.Maps.Get($"{Here.Key}/L{LevelNumber + 1}");
             Go(() => Arrive(down, new Vector2(down.UpX, down.UpZ), GameMaps.OpenDir(down, down.UpX, down.UpZ)));
         }
@@ -329,17 +336,19 @@ namespace OgreFalls.World
         {
             switch (map.Get(x, z))
             {
-                case Tile.HouseDoor: EnterBuilding(x, z); return true;
-                case Tile.ExitDoor: ExitBuilding(); return true;
+                case Tile.HouseDoor: Sounds.Play(Snd.Door); EnterBuilding(x, z); return true;
+                case Tile.ExitDoor: Sounds.Play(Snd.Door); ExitBuilding(); return true;
                 case Tile.Door:
                     map.Change(x, z, Tile.DoorOpen);
                     world.TileChanged(x, z);
                     Say("The door creaks open.");
+                    Sounds.Play(Snd.Door);
                     return true;
                 case Tile.Secret:
                     map.Change(x, z, map.Style == MapStyle.Cave ? Tile.CaveFloor : Tile.DungeonFloor);
                     world.TileChanged(x, z);
                     Say("The wall gives way: a secret passage!");
+                    Sounds.Play(Snd.Secret);
                     return true;
             }
             return false;
@@ -383,12 +392,25 @@ namespace OgreFalls.World
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             var pad = Gamepad.current;
+            Sounds.Update();
 
             if (kb != null && kb.f1Key.wasPressedThisFrame) SetFlying(!flying);
             if (kb != null && kb.f12Key.wasPressedThisFrame) Screenshot();
+            if (kb != null && box.Open == null && kb.vKey.wasPressedThisFrame) { Sounds.Toggle(); settings.Sound = Sounds.Mode; Storage.SaveSettings(settings); Say("Sound: " + Sounds.ModeName + "."); }
+            if (kb != null && box.Open == null && (kb.minusKey.wasPressedThisFrame || kb.equalsKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame))
+            {
+                Sounds.Louder(kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame ? -10 : 10);
+                settings.Volume = Sounds.Volume;
+                Storage.SaveSettings(settings);
+                Say($"Volume {Sounds.Volume}%.");
+                Sounds.Play(Snd.Pickup, 0.8f, 0f);
+            }
             if (flying) { figure?.Animate(0f, dt); return; }
 
+            bool wasOpen = box.Open != null;
             bool menu = box.Input(kb, pad);
+            if (!wasOpen && !menu && !IsDead && !Travelling && ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame))) PauseMenu();
+            if (box.Open == null && !titleShown && !Application.isBatchMode) TitleScreen();
             UpdateMouseLock(kb, mouse);
             if (box.Open != null) SetCursor(false);
             UpdateFade(dt);
@@ -414,7 +436,7 @@ namespace OgreFalls.World
                     if (kb != null && kb.mKey.wasPressedThisFrame) mapView.Cycle();
                     if (kb != null && kb.rightBracketKey.wasPressedThisFrame) mapView.Zoom(1);
                     if (kb != null && kb.leftBracketKey.wasPressedThisFrame) mapView.Zoom(-1);
-                    if (kb != null && kb.iKey.wasPressedThisFrame) box.Show(quests.Sheet());
+                    if (kb != null && kb.iKey.wasPressedThisFrame) box.Show(CharacterSheet());
                     if (kb != null)
                     {
                         if (kb.zKey.wasPressedThisFrame) Shoot("arrow");
@@ -427,7 +449,7 @@ namespace OgreFalls.World
                     if (pad != null && pad.rightShoulder.wasPressedThisFrame) Ability();
                     if (pad != null && pad.leftShoulder.wasPressedThisFrame) Shoot("arrow");
                 }
-                else if (time - slainAt > 4f) WakeUp();
+                else if (time - slainAt > 2.5f && box.Open == null) DeathScreen();
             }
 
             yaw += (yawTarget - yaw) * Mathf.Min(1f, dt * 12f);
@@ -440,8 +462,9 @@ namespace OgreFalls.World
 
             figure.Root.transform.SetPositionAndRotation(GameSpace.ToUnity(pos, footY + jumpY), Quaternion.Euler(0f, yaw, 0f));
             figure.Animate(Vector2.Distance(pos, lastPos), dt, time - swingAt);
+            if (Vector2.Distance(pos, lastPos) > dt * 0.8f && jumpY <= 0.01f && (stepSound -= dt) <= 0f) { stepSound = 0.36f; Sounds.Play(Snd.Step, map.Key == "world" ? 0.3f : 0.45f, 0.12f); }
             if (life != null) life.YouFacing = GameSpace.YawDir(yaw);
-            life?.Update(dt, pos);
+            if (!Frozen) life?.Update(dt, pos);
             figure.SetVisible(camDist > 0.5f);   // pulled right in, the view is through your eyes
             lastPos = pos;
 
@@ -681,6 +704,7 @@ namespace OgreFalls.World
             Reveal(tileX, tileZ);
             int dmg = Mathf.Max(1, 3 + map.Tier * 2 + Random.Range(0, 4) - Me.Defense / 2);
             Say($"Spikes burst from the floor! You take {dmg} damage.");
+            Sounds.Play(Snd.Trap);
             life?.HurtBy(pos, dmg, "a spike trap");
         }
 
@@ -808,6 +832,7 @@ namespace OgreFalls.World
                     if (Me.Hp == Me.MaxHp) { Say("No one needs healing."); return; }
                     int heal = Mathf.Min(Me.MaxHp - Me.Hp, 12 + Me.Level * 3 + Me.MyGear.WeaponBonus * 2);
                     Me.Hp += heal;
+                    Sounds.Play(Snd.Potion, 0.5f);
                     healReady = time + HealCooldown;
                     Say($"Healing light restores {heal} health.");
                     return;
@@ -818,6 +843,7 @@ namespace OgreFalls.World
         void Attack()
         {
             if (time < attackReady || life == null) return;
+            Sounds.Play(Sounds.Swing(Me.Class), 0.8f, 0.1f);
             attackReady = time + MeleeCooldown;
             swingAt = time;
             life.Swing(pos, GameSpace.YawDir(yaw), BodyRadius);
@@ -857,6 +883,7 @@ namespace OgreFalls.World
         void Drink()
         {
             string s = Me.DrinkPotion(out int healed);
+            if (healed > 0) Sounds.Play(Snd.Potion);
             if (s != null) Say(s);
         }
 
@@ -917,7 +944,7 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I tasks · P party · M map · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I character · P party · Esc pause · M map · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
             if (Me != null && life != null)
             {
                 var w = world.Map;

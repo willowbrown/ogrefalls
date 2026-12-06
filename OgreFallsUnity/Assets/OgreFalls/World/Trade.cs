@@ -73,6 +73,7 @@ namespace OgreFalls.World
             if (Party.Count >= OgreFalls.Party.MaxSize) { say("Your party is full. Press P to manage it."); return; }
             if (me.Gold < npc.HirePrice) { say($"You can't afford to hire {npc.Hire.Name}."); return; }
             me.Gold -= npc.HirePrice;
+            Sounds.Play(Snd.Coin);
             var c = npc.Hire;
             for (int i = 1; i < me.Level; i++) OgreFalls.Party.LevelUp(c);
             c.Hp = c.MaxHp;
@@ -161,6 +162,7 @@ namespace OgreFalls.World
         {
             if (me.Gold < price) { say("You can't afford a room."); return; }
             me.Gold -= price;
+            Sounds.Play(Snd.LevelUp, 0.8f, 0f);
             me.Hp = me.MaxHp;
             foreach (var c in me.Data.Party ?? new List<Companion>()) c.Hp = c.MaxHp;
             var m = map();
@@ -214,6 +216,7 @@ namespace OgreFalls.World
             if (me.Gold < s.Price) { say($"You can't afford the {s.Name}."); Shop(shop); return; }
             if (me.BagFree <= 0) { say($"Your bag is full ({me.BagSize} slots). Sell or drop something, or buy a bigger bag at a general store."); Shop(shop); return; }
             me.Gold -= s.Price;
+            Sounds.Play(Snd.Coin);
             var item = GearItem.From(s);
             me.Bag.Add(item);
             say($"You buy the {item.Name}. It's in your bag.");
@@ -285,6 +288,7 @@ namespace OgreFalls.World
             }
             if (refuse != null) { say(refuse); return false; }
             me.Gold -= item.Price;
+            Sounds.Play(Snd.Coin);
             say(item.Ware switch
             {
                 Ware.Healing => "The priest's prayer washes over your party. You are fully healed.",
@@ -325,6 +329,7 @@ namespace OgreFalls.World
                 {
                     take();
                     me.Gold += price;
+                    Sounds.Play(Snd.Coin);
                     say($"Sold for {price} gold.");
                     SellMenu(npc, page);
                 }));

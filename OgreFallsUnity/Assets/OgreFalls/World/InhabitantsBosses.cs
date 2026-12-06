@@ -211,9 +211,11 @@ namespace OgreFalls.World
         {
             Me.Hp -= dmg;
             YouHurtAt = time;
+            Sounds.Play(Snd.Hurt);
             Float(you, 1.05f, "-" + dmg, Hurt);
             if (Me.Hp > 0) return;
             Me.Hp = 0;
+            Sounds.Play(Snd.Death, 1f, 0f);
             Slain?.Invoke(e == null ? by ?? "something" : (e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}") + "." + Gloat(e));
         }
 

@@ -205,7 +205,7 @@ namespace OgreFalls.World
                         if (look && d <= (outdoors ? 6f : 7f) && map.LineOfSight(e.X, e.Z, tx, tz))
                         {
                             e.Awake = true;
-                            if (e.Has(Trait.Boss)) BossSpiel(e);
+                            if (e.Has(Trait.Boss)) { Sounds.Play(Snd.Roar, 1f, 0f); BossSpiel(e); }
                         }
                     }
                     else if (outdoors && d > 18f) { e.Awake = false; if (e.Def.Key == "oldgnasher") { e.Sink = 1f; e.SurfaceUntil = e.DiveUntil = 0f; } }
@@ -471,12 +471,12 @@ namespace OgreFalls.World
             if (e.Def.Key == "banditlord" && e.Phase >= 1 && rng.NextDouble() < 0.25) { Float(V(e.To), LabelHeight(e), "parry", Grey); say("The Bandit Lord parries your blow!"); return; }
             int dmg = Fighter.Damage(Me.Attack, e.Armor, rng);
             bool crit = rng.NextDouble() < 0.1;
-            if (crit) dmg *= 2;
-            HurtFoe(f, dmg, crit ? Gold : Color.white);
+            if (crit) { dmg *= 2; Sounds.Play(Snd.Crit, 0.7f); }
+            HurtFoe(f, dmg, crit ? Gold : Color.white, Sounds.MeleeHit(Me.Class));
         }
 
         /// <summary>A blow, arrow or spell lands (GamePlay.HurtEnemy).</summary>
-        void HurtFoe(Foe f, int dmg, Color c)
+        void HurtFoe(Foe f, int dmg, Color c, Snd impact = Snd.Hit)
         {
             var e = f.E;
             if (!foes.Contains(f)) return;
@@ -485,6 +485,7 @@ namespace OgreFalls.World
             e.Hp -= dmg;
             e.Hurt = 0.3f;
             Float(V(e.To), LabelHeight(e), dmg.ToString(), c);
+            Sounds.Play(impact, 0.8f);
             if (e.Hp > 0) BossHurt(e);
             if (e.Hp <= 0) Kill(f);
         }
@@ -497,6 +498,8 @@ namespace OgreFalls.World
             f.Fig?.Destroy();
             if (f.Stand != null) { if (Application.isPlaying) Object.Destroy(f.Stand); else Object.DestroyImmediate(f.Stand); }
             Me.Kills++;
+            bool boss = e.Has(Trait.Boss);
+            Sounds.Play(Sounds.Death(e), boss ? 1f : 0.85f, 0.08f, boss ? 0.75f : 1.2f - e.Def.Size * 0.3f);
             if (e.Def.Key == "oldgnasher") (e.X, e.Z) = GnasherShore(e);   // his treasure washes up on the shore
             int g = e.Def.GoldMax > 0 ? rng.Next(e.Def.GoldMin, e.Def.GoldMax + 1) : 0;
             if (g > 0)
@@ -507,10 +510,12 @@ namespace OgreFalls.World
             }
             int gain = Bestiary.XpFor(e, Me.Level);
             string level = Me.GainXp(gain);
+            if (level != null) Sounds.Play(Snd.LevelUp, 1f, 0f);
             string told = $"The {e.Name} is slain! (+{gain} xp)";
             if (e.Has(Trait.Boss))
             {
                 Me.Flags.Add("slain:" + e.Def.Key);   // saved the next time you rest
+                Sounds.Play(Snd.Victory, 1f, 0f);
                 if (!BossReward(e)) told += $" With the {e.Name} dead, {map.Place?.Name ?? "this place"} falls quiet.";
             }
             say(level != null ? told + " " + level : told);
@@ -521,6 +526,7 @@ namespace OgreFalls.World
         /// <summary>A creature's blow at you (GamePlay.EnemyAttack): it misses one time in ten.</summary>
         void StrikeYou(Enemy e, Vector2 you)
         {
+            Sounds.Play(Sounds.Attack(e), 0.85f, 0.08f, 1.2f - e.Def.Size * 0.3f);
             if (rng.NextDouble() < 0.1) { Float(you, 1.05f, "miss", Grey); return; }
             int dmg = Fighter.Damage(e.Atk, Me.Defense, rng);
             if (e.Def.Key == "wraithlord" && e.Hp < e.MaxHp) e.Hp = Mathf.Min(e.MaxHp, e.Hp + Mathf.Max(1, dmg / 2));   // LifeDrain
@@ -555,6 +561,7 @@ namespace OgreFalls.World
                 if (t.It.Id >= 0) map.Delta.Taken.Add(t.It.Id);
                 if (t.Go != null) { if (Application.isPlaying) Object.Destroy(t.Go); else Object.DestroyImmediate(t.Go); }
                 things.RemoveAt(i);
+                Sounds.Play(t.It.Kind switch { ItemKind.Potion => Snd.BottleClink, ItemKind.Gold => Snd.CoinJingle, ItemKind.Arrows => Snd.ArrowRattle, ItemKind.FireScroll => Snd.ScrollRustle, ItemKind.Chest => Snd.ChestOpen, _ => Snd.Treasure }, 1f, 0.04f);
                 switch (t.It.Kind)
                 {
                     case ItemKind.Potion: if (Me != null) Me.Potions++; say("You find a healing potion."); break;

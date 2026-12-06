@@ -225,12 +225,13 @@ namespace OgreFalls.World
         {
             if (!Me.HasBow) return "You don't have a bow. General stores sell them.";
             if (Me.Arrows <= 0) return "You're out of arrows.";
+            Sounds.Play(Snd.Bow);
             Me.Arrows--;
             var s = Launch("arrow", 0.3f, from, at, 16f, 14f, false);
             s.OnFoe = f =>
             {
                 int dmg = Fighter.Damage(4 + Level + Me.Attack / 3 + (Me.Class == PartyClass.Archer ? 6 + Level + Me.MyGear.WeaponBonus : 0), f.E.Armor, rng);
-                HurtFoe(f, dmg, Color.white);
+                HurtFoe(f, dmg, Color.white, Snd.ArrowHit);
             };
             return null;
         }
@@ -240,10 +241,12 @@ namespace OgreFalls.World
         {
             if (Me.FireScrolls <= 0) return "You have no fire scrolls. Magic shops sell them.";
             Me.FireScrolls--;
+            Sounds.Play(Snd.Fireball);
             var s = Launch("fireball", 0.4f, from, at, 9f, 12f, false);
             void Burst(Vector3 p, Foe struck)
             {
                 Flash(p, new Color(1f, 0.55f, 0.2f), 0.5f);
+                Sounds.Play(Snd.Boom);
                 int dmg = 12 + Level * 3;
                 foreach (var f in foes.ToArray())
                 {
@@ -262,8 +265,9 @@ namespace OgreFalls.World
         /// <summary>A mage's Firebolt (T): ignores armour, burns the first foe it meets.</summary>
         public void Firebolt(Vector3 from, Vector3 at)
         {
+            Sounds.Play(Snd.Fireball);
             var s = Launch("fireball", 0.35f, from, at, 12f, 12f, false);
-            s.OnFoe = f => { Flash(s.Pos, new Color(1f, 0.55f, 0.2f), 0.35f); HurtFoe(f, 8 + Level * 3 + (Me.Class == PartyClass.Mage ? Me.MyGear.WeaponBonus * 2 : 0) + rng.Next(0, 3), Orange); };
+            s.OnFoe = f => { Flash(s.Pos, new Color(1f, 0.55f, 0.2f), 0.35f); HurtFoe(f, 8 + Level * 3 + (Me.Class == PartyClass.Mage ? Me.MyGear.WeaponBonus * 2 : 0) + rng.Next(0, 3), Orange, Snd.Sizzle); };
             s.OnSurface = p => Flash(p, new Color(1f, 0.55f, 0.2f), 0.3f);
         }
 
@@ -282,6 +286,7 @@ namespace OgreFalls.World
         {
             if (Me.ThunderScrolls <= 0) return "You have no thunder scrolls. Magic shops sell them.";
             Me.ThunderScrolls--;
+            Sounds.Play(Snd.Thunder);
             var victims = InSight(you);
             foreach (var f in victims)
             {
@@ -296,6 +301,7 @@ namespace OgreFalls.World
         {
             if (Me.FrostScrolls <= 0) return "You have no frost scrolls. The magic shops of the Shattered Isles sell them.";
             Me.FrostScrolls--;
+            Sounds.Play(Snd.Secret);
             var victims = InSight(you);
             foreach (var f in victims)
             {
@@ -332,6 +338,7 @@ namespace OgreFalls.World
                 _ => ("fireball", "a ball of fire"),
             };
             if (!quiet) Tell($"The {e.Name} hurls {what}!");
+            if (!quiet) Sounds.Play(kind == "arrow" ? Snd.Bow : kind == "boulder" ? Snd.Smash : Snd.Fireball, 0.6f);
             var from = FootOf(e) + Vector3.up * 0.6f;
             var at = aim ?? you;
             var to = GameSpace.ToUnity(at, shape.WalkHeight(at.x, at.y) + 0.45f);

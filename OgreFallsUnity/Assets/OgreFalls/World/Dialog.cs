@@ -9,6 +9,8 @@ namespace OgreFalls.World
     sealed class Dialog
     {
         public string Title = "";
+        /// <summary>The world stands still while this is open (the title, pause and death screens).</summary>
+        public bool Pauses;
         public readonly List<string> Lines = new List<string>();
         /// <summary>Each choice and what it does; a null action just closes the box.</summary>
         public readonly List<(string Label, Action Act)> Options = new List<(string, Action)>();

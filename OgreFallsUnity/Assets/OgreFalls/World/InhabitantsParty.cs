@@ -201,6 +201,7 @@ namespace OgreFalls.World
         /// <summary>A creature's blow at a companion: it misses a little more often than at you.</summary>
         void StrikeMate(Enemy e, Companion c)
         {
+            Sounds.Play(Sounds.Attack(e), 0.5f, 0.08f, 1.2f - e.Def.Size * 0.3f);
             if (rng.NextDouble() < 0.12) { Float(V(c.To), 0.95f, "miss", Grey); return; }
             int dmg = Fighter.Damage(e.Atk, c.Defense, rng);
             HurtMate(c, dmg);

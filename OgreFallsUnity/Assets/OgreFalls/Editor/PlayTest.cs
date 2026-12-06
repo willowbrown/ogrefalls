@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using OgreFalls.World;
@@ -728,13 +729,27 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 74:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                {
+                    var sheet = player.Sheet();
+                    player.Pause();
+                    bool frozen = player.IsFrozen;
+                    player.ChooseOption(0);
+                    var t0 = Time.realtimeSinceStartup;
+                    var made = Sfx.RenderAll();
+                    var loop = Sfx.OutdoorAmbience();
+                    sounds = made.Length == System.Enum.GetValues(typeof(Snd)).Length && made.All(m => m.Dry.Length >= 2 && m.Dry.All(x => x.Length > 100 && x.All(v => !float.IsNaN(v) && System.Math.Abs(v) <= 1f)) && m.Cave.Length == m.Dry.Length) && loop.Length == Sfx.Rate * 16;
+                    Log($"sounds: {made.Length} made, {made.Sum(m => m.Dry.Length)} takes, loop {loop.Length / (float)Sfx.Rate:0.0} s, in {Time.realtimeSinceStartup - t0:0.0} s");
+                    menus = sheet.Lines.Count > 3 && frozen && !player.IsFrozen;
+                    Log($"menus: sheet \"{sheet.Title}\" with {sheet.Lines.Count} lines, first \"{sheet.Lines[0]}\"; paused {frozen}, resumed {!player.IsFrozen}");
+                }
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
         static bool doorOpened, picked, approached;
+        static bool menus, sounds;
         static string talkedTo, said;
         static Item item;
         static Enemy foe;

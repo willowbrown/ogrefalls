@@ -97,7 +97,10 @@ namespace OgreFalls.World
 
         public void Build() => Build(ChooseSeed());
 
-        public void Build(int worldSeed)
+        public void Build(int worldSeed) => Build(worldSeed, false);
+
+        /// <param name="fresh">A new adventure: the save on disk is not read (it's replaced at your first rest).</param>
+        public void Build(int worldSeed, bool fresh)
         {
             Clear();
             BuiltSeed = worldSeed;
@@ -106,7 +109,7 @@ namespace OgreFalls.World
             Map = WorldGen.Overworld(worldSeed);
             Shape = new WorldShape(Map, worldSeed);
             SaveData save = null;
-            try { if (Storage.HasSave) save = Storage.Load(); }
+            try { if (!fresh && Storage.HasSave) save = Storage.Load(); }
             catch (System.Exception e) { Debug.LogWarning("OgreFalls: couldn't read the save: " + e.Message); }
             Maps = new GameMaps(Map, worldSeed, save);
 
