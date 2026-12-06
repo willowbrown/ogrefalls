@@ -92,7 +92,7 @@ namespace OgreFalls.World
                 : (look * new Vector3(move.x, 0, move.z) + Vector3.up * move.y) * speed * fast * dt;
             var p = transform.position + delta;
 
-            float ground = world.Shape.HeightAt(p.x, -p.z);   // game z is Unity -z (GameSpace)
+            float ground = world.CurrentShape.WalkHeight(p.x, -p.z);   // game z is Unity -z (GameSpace)
             if (walking) p.y = Mathf.Max(ground, 0f) + eyeHeight;
             else p.y = Mathf.Max(p.y, Mathf.Max(ground, 0.1f) + 0.25f);
             transform.position = p;

@@ -51,6 +51,20 @@ namespace OgreFalls.EditorTools
             pipeline.shadowDistance = 90f;
             pipeline.shadowCascadeCount = 4;
             pipeline.supportsCameraDepthTexture = true;   // water depth and shore foam
+            // Indoors and underground there are many small lights (torches, fires, candles), and the fire and the torch
+            // you carry cast shadows: Forward+ (no per-object light limit) and point-light shadows.
+            var ps = new SerializedObject(pipeline);
+            var limit = ps.FindProperty("m_AdditionalLightsPerObjectLimit");
+            if (limit != null) limit.intValue = 8;
+            var addShadows = ps.FindProperty("m_AdditionalLightShadowsSupported");
+            if (addShadows != null) addShadows.boolValue = true;
+            ps.ApplyModifiedPropertiesWithoutUndo();
+            var rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            if (rendererData != null && rendererData.renderingMode != RenderingMode.ForwardPlus)
+            {
+                rendererData.renderingMode = RenderingMode.ForwardPlus;
+                EditorUtility.SetDirty(rendererData);
+            }
             EditorUtility.SetDirty(pipeline);
 
             GraphicsSettings.defaultRenderPipeline = pipeline;

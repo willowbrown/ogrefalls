@@ -39,7 +39,6 @@ namespace OgreFalls.EditorTools
             var fwd = Quaternion.Euler(0, builder.StartYaw, 0) * Vector3.forward;
             views.Add(("1-start", start + Vector3.up * 1.3f - fwd * 2.5f, start + fwd * 6f + Vector3.up * 0.6f));
             // Below, points are worked out in game coordinates (north is -z) and turned into Unity's by G.
-            Vector3 G(float x, float y, float z) => GameSpace.ToUnity(x, y, z);
             views.Add(("2-overview", G(map.W * 0.5f, 42f, map.H + 22f), G(map.W * 0.5f, 0f, map.H * 0.58f)));   // from the south
 
             var town = map.Places.Find(p => p.Kind == PlaceKind.Town);
@@ -124,6 +123,17 @@ namespace OgreFalls.EditorTools
                 }
             }
 
+            // Inside places: a town, the inn and a shop, a cave level and a dungeon level (with a door and the stairs).
+            var inside = new List<(string key, string name, Vector3 pos, Vector3 look)>();
+            if (town != null) AddPlaceViews(builder, town, inside);
+            var cave = map.Places.Find(p => p.Kind == PlaceKind.Cave && !p.IsFinal);
+            if (cave != null) AddLevelViews(builder, cave.Key + "/L1", "cave", inside);
+            var dungeon = map.Places.Find(p => p.Kind == PlaceKind.Dungeon);
+            if (dungeon != null) AddLevelViews(builder, dungeon.Key + "/L1", "dungeon", inside);
+            var all = new List<(string key, string name, Vector3 pos, Vector3 look)>();
+            foreach (var (name, pos, look) in views) all.Add(("world", name, pos, look));
+            all.AddRange(inside);
+
             string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "screenshots", "unity"));
             Directory.CreateDirectory(dir);
             var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
@@ -132,10 +142,19 @@ namespace OgreFalls.EditorTools
             cam.transform.SetPositionAndRotation(views[0].pos, Quaternion.LookRotation(views[0].look - views[0].pos));
             Render(cam, rt);
             Render(cam, rt);
-            foreach (var (name, pos, look) in views)
+            string shownKey = "world";
+            foreach (var (key, name, pos, look) in all)
             {
                 cam.transform.position = pos;
                 cam.transform.rotation = Quaternion.LookRotation(look - pos);
+                if (key != shownKey)
+                {
+                    builder.Show(builder.Maps.Get(key));
+                    shownKey = key;
+                    Render(cam, rt);
+                }
+                // You carry a torch underground: it's at your right hand, a little in front of the camera.
+                builder.Follow(pos, pos + cam.transform.right * 0.2f + cam.transform.forward * 1.6f - Vector3.up * 0.15f);
                 Render(cam, rt);
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
@@ -143,11 +162,62 @@ namespace OgreFalls.EditorTools
                 RenderTexture.active = null;
                 File.WriteAllBytes(Path.Combine(dir, $"world-{seed}-{name}.png"), tex.EncodeToPNG());
             }
-            Debug.Log($"OgreFalls: saved {views.Count} screenshots of world {seed} to {dir}");
+            Debug.Log($"OgreFalls: saved {all.Count} screenshots of world {seed} to {dir}");
             foreach (var fig in figures) fig.Destroy();
             builder.Clear();
             Object.DestroyImmediate(rt);
             EditorSceneManager.OpenScene(scene.path, OpenSceneMode.Single);   // drop the built world, unsaved
+        }
+
+        static Vector3 G(float x, float y, float z) => GameSpace.ToUnity(x, y, z);
+
+        /// <summary>A town from inside its gate and from above; its inn and a shop from their doors.</summary>
+        static void AddPlaceViews(WorldBuilder builder, Place p, List<(string, string, Vector3, Vector3)> views)
+        {
+            var town = builder.Maps.Get(p.Key);
+            var shape = new WorldShape(town, builder.Maps.SeedOf(town.Key));
+            float y = shape.WalkHeight(town.StartX, town.StartZ);
+            views.Add((town.Key, "9-town-gate", G(town.StartX + 0.4f, y + 1.15f, town.StartZ + 0.6f), G(town.StartX - 0.5f, y + 0.9f, town.StartZ - 7f)));
+            views.Add((town.Key, "10-town-above", G(town.W * 0.5f, y + 14f, town.H + 8f), G(town.W * 0.5f, y, town.H * 0.45f)));
+            // A house door seen from the street.
+            var house = town.Buildings.Find(b => b.Kind != BuildingKind.Inn) ?? (town.Buildings.Count > 0 ? town.Buildings[0] : null);
+            if (house != null)
+                views.Add((town.Key, "11-town-house", G(house.DoorX + 1.5f, y + 1.0f, house.DoorZ + 3.2f), G(house.DoorX, y + 0.8f, house.DoorZ)));
+            foreach (var kind in new[] { BuildingKind.Inn, BuildingKind.Weapons, BuildingKind.Magic, BuildingKind.House })
+            {
+                var b = town.Buildings.Find(k => k.Kind == kind);
+                if (b == null) continue;
+                var room = builder.Maps.Get($"{p.Key}/b{b.Index}");
+                views.Add((room.Key, $"12-inside-{kind.ToString().ToLower()}", G(room.W / 2f + 0.25f, 0.95f, room.H - 1.7f), G(room.W / 2f - 0.3f, 0.45f, 0.6f)));
+            }
+        }
+
+        /// <summary>A level: from the foot of the ladder down the longest passage, a door, and the way down.</summary>
+        static void AddLevelViews(WorldBuilder builder, string key, string label, List<(string, string, Vector3, Vector3)> views)
+        {
+            var m = builder.Maps.Get(key);
+            int d = GameMaps.OpenDir(m, m.UpX, m.UpZ);
+            var f = new Vector2(Dirs.DX[d], Dirs.DZ[d]);
+            var at = new Vector2(m.UpX, m.UpZ) - f * 0.3f;
+            views.Add((key, $"13-{label}", G(at.x, 0.95f, at.y), G(at.x + f.x * 5f, 0.6f, at.y + f.y * 5f)));
+            views.Add((key, $"14-{label}-ladder", G(m.UpX + f.x * 2.6f, 0.8f, m.UpZ + f.y * 2.6f), G(m.UpX, 1.1f, m.UpZ)));
+            // Something to look at two squares away along open floor: a door, else the way down.
+            foreach (var want in new[] { Tile.Door, Tile.StairsDown })
+            {
+                bool found = false;
+                for (int x = 0; x < m.W && !found; x++)
+                    for (int z = 0; z < m.H && !found; z++)
+                    {
+                        if (m.T[x, z] != want) continue;
+                        for (int k = 0; k < 4 && !found; k++)
+                        {
+                            int ex = x + Dirs.DX[k] * 2, ez = z + Dirs.DZ[k] * 2;
+                            if (!m.Walkable(ex, ez) || !m.Walkable(x + Dirs.DX[k], z + Dirs.DZ[k])) continue;
+                            views.Add((key, $"15-{label}-{want.ToString().ToLower()}", G(ex + Dirs.DX[k] * 0.3f, 0.95f, ez + Dirs.DZ[k] * 0.3f), G(x, want == Tile.Door ? 0.55f : -0.2f, z)));
+                            found = true;
+                        }
+                    }
+            }
         }
 
         internal static void Render(Camera cam, RenderTexture rt)

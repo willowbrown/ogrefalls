@@ -32,7 +32,11 @@ namespace OgreFalls.World
         static readonly float[] ZoomSteps = { 0.6f, 1.4f, 2.3f, 3.4f, 5f };
 
         GameMap map;
-        WorldShape shape;
+        MapShape shape;
+        int builtSeen = -1;
+        System.Action travel;           // a trip to another map, made while the screen is black
+        float fade;                     // 0 clear .. 1 black
+        bool fadingOut;
         Vector2 pos, lastPos;           // game coordinates (the raylib posTo)
         float yaw, yawTarget, pitch, pitchTarget, camDist = 2.3f;
         float time, jumpAt = -10f, footY;
@@ -46,6 +50,9 @@ namespace OgreFalls.World
 
         public Vector2 GamePosition => pos;
         public float Yaw => yaw;
+        /// <summary>The key of the map you're on ("world", "place3", "place3/b1", "place5/L2").</summary>
+        public string MapKey => map != null ? map.Key : "";
+        public bool Travelling => travel != null || fade > 0f;
 
         void Start()
         {
@@ -65,36 +72,31 @@ namespace OgreFalls.World
         // ------------------------------------------------------------------ arriving
 
         /// <summary>
-        /// Puts you in a newly built world: where your save says you are if it is this world and you were outdoors,
-        /// outside the town, cave or dungeon you were in, or else in your home town. The save is only read.
+        /// Puts you in a newly built world where your save says you are (any map: the world, a town, a building, a
+        /// cave or dungeon level) if it is this world, or else in your home town. The save is only read.
         /// </summary>
         void Spawn()
         {
-            map = world.Map;
-            shape = world.Shape;
-            SaveData save = null;
-            try { if (Storage.HasSave) save = Storage.Load(); }
-            catch (System.Exception e) { Debug.LogWarning("OgreFalls: couldn't read the save: " + e.Message); }
-
+            builtSeen = world.BuildCount;
+            travel = null;
+            fade = 0f;
+            SaveData save = world.Maps.Save;
             cls = save != null ? save.PlayerClass : defaultClass;
-            pos = world.StartTile;
-            yaw = world.StartYaw;
-            if (save != null && save.Seed == world.BuiltSeed)
-            {
-                if (save.MapKey == map.Key && map.Walkable(save.X, save.Z)) { pos = new Vector2(save.X, save.Z); yaw = save.Dir * 90f; }
-                else if (PlaceOf(save.MapKey) is Place p) pos = new Vector2(p.X, p.Z);
-            }
-            yawTarget = yaw;
-            pitch = pitchTarget = 0f;
-            lastPos = pos;
-            tileX = Mathf.RoundToInt(pos.x); tileZ = Mathf.RoundToInt(pos.y);   // the square you start on doesn't trigger
-            footY = shape.WalkHeight(pos.x, pos.y);
 
             figure?.Destroy();
             figure = MakeFigure(cls);
             figure.Root.transform.SetParent(transform, false);
             hintUntil = time + 14f;
-            Say($"You are in {map.Name}.");
+
+            if (save != null && world.Maps.TryGet(save.MapKey, out var m) && m.Walkable(save.X, save.Z))
+                Arrive(m, new Vector2(save.X, save.Z), save.Dir);
+            else if (save != null && PlaceOf(save.MapKey) is Place p)
+                Arrive(world.Map, new Vector2(p.X, p.Z), GameMaps.OpenDir(world.Map, p.X, p.Z));
+            else
+            {
+                Arrive(world.Map, world.StartTile, 0);
+                yaw = yawTarget = world.StartYaw;
+            }
         }
 
         /// <summary>The place a save's map key is in or under ("place3", or a building or level inside it).</summary>
@@ -102,13 +104,155 @@ namespace OgreFalls.World
         {
             if (string.IsNullOrEmpty(key)) return null;
             Place best = null;
-            foreach (var p in map.Places)
+            foreach (var p in world.Map.Places)
             {
                 string k = p.Key;
                 if (!key.StartsWith(k) || (key.Length > k.Length && char.IsDigit(key[k.Length]))) continue;
                 if (best == null || k.Length > best.Key.Length) best = p;
             }
             return best;
+        }
+
+        /// <summary>Shows a map and stands you on a square of it, facing a direction (0 north .. 3 west).</summary>
+        void Arrive(GameMap m, Vector2 at, int dir)
+        {
+            world.Show(m);
+            map = m;
+            shape = world.CurrentShape;
+            pos = lastPos = at;
+            yaw = yawTarget = dir * 90f;
+            pitch = pitchTarget = 0f;
+            tileX = Mathf.RoundToInt(pos.x); tileZ = Mathf.RoundToInt(pos.y);   // the square you arrive on doesn't trigger
+            footY = shape.WalkHeight(pos.x, pos.y);
+            jumpAt = -10f;
+            if (m.Style != MapStyle.Outdoor) camDist = Mathf.Min(camDist, 1.4f);
+            Say(m.Key == "world" ? "" : m.Name + ".");
+        }
+
+        // ------------------------------------------------------------------ going places (Game.cs in the raylib game)
+
+        /// <summary>Starts a trip: the screen fades to black, you're moved, and it fades back.</summary>
+        void Go(System.Action trip)
+        {
+            if (travel != null) return;
+            travel = trip;
+            fadingOut = true;
+        }
+
+        void UpdateFade(float dt)
+        {
+            if (fadingOut)
+            {
+                fade = Mathf.Min(1f, fade + dt / 0.25f);
+                if (fade < 1f) return;
+                var trip = travel;
+                fadingOut = false;
+                try { trip?.Invoke(); }
+                catch (System.Exception e) { Debug.LogException(e); Say("You can't go that way."); }
+                travel = null;
+            }
+            else if (fade > 0f) fade = Mathf.Max(0f, fade - dt / 0.35f);
+        }
+
+        /// <summary>For tests: goes straight to a map of this world, as if you'd walked in.</summary>
+        public bool TravelTo(string key)
+        {
+            if (!world.Maps.TryGet(key, out var m)) return false;
+            travel = null; fade = 0f; fadingOut = false;
+            if (m.Style == MapStyle.Outdoor && m.Key != "world") Arrive(m, new Vector2(m.StartX, m.StartZ), 0);
+            else if (m.Style == MapStyle.Interior) Arrive(m, new Vector2(m.StartX, m.StartZ), 0);
+            else if (m.Key == "world") Arrive(m, world.StartTile, 0);
+            else Arrive(m, new Vector2(m.UpX, m.UpZ), GameMaps.OpenDir(m, m.UpX, m.UpZ));
+            return true;
+        }
+
+        /// <summary>For tests: stands you on a square of the map you're on, facing a direction (0 north .. 3 west).</summary>
+        public void StandAt(int x, int z, int dir) => Arrive(map, new Vector2(x, z), dir);
+
+        Place Here => map.Place;
+
+        void EnterPlace(Place p)
+        {
+            if (p.Kind == PlaceKind.Town)
+            {
+                var town = world.Maps.Get(p.Key);
+                Go(() => Arrive(town, new Vector2(town.StartX, town.StartZ), 0));
+            }
+            else
+            {
+                var first = world.Maps.Get(p.Key + "/L1");
+                Go(() => Arrive(first, new Vector2(first.UpX, first.UpZ), GameMaps.OpenDir(first, first.UpX, first.UpZ)));
+            }
+        }
+
+        void LeaveToWorld()
+        {
+            var p = Here;
+            var w = world.Map;
+            if (p == null) return;
+            Go(() => Arrive(w, new Vector2(p.X, p.Z), GameMaps.OpenDir(w, p.X, p.Z)));
+        }
+
+        void EnterBuilding(int x, int z)
+        {
+            var b = map.Buildings.Find(k => k.DoorX == x && k.DoorZ == z);
+            if (b == null || Here == null) return;
+            var inside = world.Maps.Get($"{Here.Key}/b{b.Index}");
+            Go(() => Arrive(inside, new Vector2(inside.StartX, inside.StartZ), 0));
+        }
+
+        void ExitBuilding()
+        {
+            if (Here == null) return;
+            var town = world.Maps.Get(Here.Key);
+            int slash = map.Key.LastIndexOf("/b");
+            if (slash < 0 || !int.TryParse(map.Key.Substring(slash + 2), out int n) || n >= town.Buildings.Count) return;
+            var b = town.Buildings[n];
+            Go(() => Arrive(town, new Vector2(b.DoorX, b.DoorZ + 1), 2));
+        }
+
+        int LevelNumber
+        {
+            get
+            {
+                int i = map.Key.LastIndexOf("/L");
+                return i >= 0 && int.TryParse(map.Key.Substring(i + 2), out int n) ? n : 0;
+            }
+        }
+
+        void GoUp()
+        {
+            int n = LevelNumber;
+            if (n <= 1) { LeaveToWorld(); return; }
+            var up = world.Maps.Get($"{Here.Key}/L{n - 1}");
+            Go(() => Arrive(up, new Vector2(up.DownX, up.DownZ), GameMaps.OpenDir(up, up.DownX, up.DownZ)));
+        }
+
+        void GoDown()
+        {
+            var down = world.Maps.Get($"{Here.Key}/L{LevelNumber + 1}");
+            Go(() => Arrive(down, new Vector2(down.UpX, down.UpZ), GameMaps.OpenDir(down, down.UpX, down.UpZ)));
+        }
+
+        /// <summary>Doing something to the square in front: doors open, secret walls give way, house doors lead in.</summary>
+        bool Use(int x, int z)
+        {
+            switch (map.Get(x, z))
+            {
+                case Tile.HouseDoor: EnterBuilding(x, z); return true;
+                case Tile.ExitDoor: ExitBuilding(); return true;
+                case Tile.Door:
+                    map.Change(x, z, Tile.DoorOpen);
+                    world.TileChanged(x, z);
+                    Say("The door creaks open.");
+                    return true;
+                case Tile.Secret:
+                    map.Change(x, z, map.Style == MapStyle.Cave ? Tile.CaveFloor : Tile.DungeonFloor);
+                    world.TileChanged(x, z);
+                    Say("The wall gives way: a secret passage!");
+                    return true;
+            }
+            return false;
         }
 
         CharacterFigure MakeFigure(PartyClass c)
@@ -143,7 +287,7 @@ namespace OgreFalls.World
         void Update()
         {
             if (world == null || world.Map == null || cam == null) return;
-            if (world.Map != map) Spawn();
+            if (world.BuildCount != builtSeen) Spawn();
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             time += dt;
             var kb = Keyboard.current;
@@ -155,10 +299,21 @@ namespace OgreFalls.World
             if (flying) { figure?.Animate(0f, dt); return; }
 
             UpdateMouseLock(kb, mouse);
-            HandleMouse(mouse);
-            TurnKeys(kb, pad, dt);
-            if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
-            Movement(kb, pad, dt);
+            UpdateFade(dt);
+            if (!Travelling)
+            {
+                HandleMouse(mouse);
+                TurnKeys(kb, pad, dt);
+                if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
+                Movement(kb, pad, dt);
+                bool use = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+                if (use && !Travelling)
+                {
+                    var ahead = pos + GameSpace.YawDir(yaw) * 0.8f;
+                    int ux = Mathf.RoundToInt(ahead.x), uz = Mathf.RoundToInt(ahead.y);
+                    if ((ux != tileX || uz != tileZ) && !Use(ux, uz)) Say("Nothing to do here.");
+                }
+            }
 
             yaw += (yawTarget - yaw) * Mathf.Min(1f, dt * 12f);
             pitch += (pitchTarget - pitch) * Mathf.Min(1f, dt * 12f);
@@ -177,6 +332,8 @@ namespace OgreFalls.World
             var eye = CameraEye(centre);
             cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(-pitch, yaw, 0f));
             UpdateClearing(eye);
+            var hand = figure.Root.transform.position + Vector3.up * 0.9f + Quaternion.Euler(0f, yaw, 0f) * Vector3.right * 0.18f;
+            world.Follow(centre, hand);
         }
 
         readonly System.Collections.Generic.HashSet<int> clearing = new System.Collections.Generic.HashSet<int>();
@@ -389,14 +546,22 @@ namespace OgreFalls.World
                 waterMsgAt = time + 5f;
                 Say(t == Tile.Ocean ? "The open sea. Only a ship can cross it." : "The water is too deep to wade. Find a bridge.");
             }
+            else Use(x, z);   // walking into a door opens it, as in the raylib game
         }
 
+        /// <summary>Stepping onto a square: a town, cave or dungeon takes you in; a gate or stairs take you on.</summary>
         void OnEnterTile()
         {
-            var t = map.Get(tileX, tileZ);
-            if (t != Tile.TownSite && t != Tile.CaveSite && t != Tile.DungeonSite) return;
-            var place = map.Places.Find(p => p.X == tileX && p.Z == tileZ);
-            if (place != null) Say($"{place.Name}. Going inside isn't in the Unity version yet.");
+            switch (map.Get(tileX, tileZ))
+            {
+                case Tile.TownSite: case Tile.CaveSite: case Tile.DungeonSite:
+                    var place = map.Places.Find(p => p.X == tileX && p.Z == tileZ);
+                    if (place != null) EnterPlace(place);
+                    break;
+                case Tile.TownGate: LeaveToWorld(); break;
+                case Tile.StairsUp: GoUp(); break;
+                case Tile.StairsDown: GoDown(); break;
+            }
         }
 
         // ------------------------------------------------------------------ the third-person camera
@@ -424,7 +589,8 @@ namespace OgreFalls.World
         bool CamSolid(Vector3 q)
         {
             var g = GameSpace.ToGame(q);
-            return q.y < shape.WalkHeight(g.x, g.y) + 0.12f;
+            return q.y < shape.WalkHeight(g.x, g.y) + 0.12f || q.y > shape.Ceiling(g.x, g.y) - 0.1f
+                || q.y < shape.SolidTop(g.x, g.y) + 0.05f;
         }
 
         // ------------------------------------------------------------------ messages
@@ -465,7 +631,13 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · Space jump · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · Space jump · E use (doors) · wheel zoom · Tab frees the mouse · F1 free camera");
+            if (fade > 0f)
+            {
+                GUI.color = new Color(0, 0, 0, fade);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
         }
 
         void Label(Rect r, string text)

@@ -9,7 +9,8 @@ namespace OgreFalls.World
     /// </summary>
     static class WorldSites
     {
-        public const int Stone = 0, Wood = 1, RoofTiles = 2, Plaster = 3, Dark = 4, Lava = 5, Sail = 6, Count = 7;
+        public const int Stone = 0, Wood = 1, RoofTiles = 2, Plaster = 3, Dark = 4, Lava = 5, Sail = 6,
+            Timber = 7, Glass = 8, Flame = 9, Flowers = 10, Water = 11, Count = 12;
 
         public static void Build(WorldShape shape, Material[] mats, Transform parent)
         {

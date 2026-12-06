@@ -181,7 +181,8 @@ namespace OgreFalls.World
             void Quad(Vector3 a, Vector3 b2, Vector3 c, Vector3 d)
             {
                 var n = Vector3.Cross(b2 - a, c - a).normalized;
-                int i0 = Vertex(a, n, new Vector2(0, 0)), i1 = Vertex(b2, n, new Vector2(0, 1)), i2 = Vertex(c, n, new Vector2(1, 1)), i3 = Vertex(d, n, new Vector2(1, 0));
+                float su = (d - a).magnitude, sv = (b2 - a).magnitude;   // texture in world units: rows of tiles stay tile-sized
+                int i0 = Vertex(a, n, new Vector2(0, 0)), i1 = Vertex(b2, n, new Vector2(0, sv)), i2 = Vertex(c, n, new Vector2(su, sv)), i3 = Vertex(d, n, new Vector2(su, 0));
                 Tri(sub, i0, i1, i2); Tri(sub, i0, i2, i3);
             }
             Quad(l0, t0, t1, l1);   // front slope

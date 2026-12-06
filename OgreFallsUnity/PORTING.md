@@ -82,7 +82,7 @@ with the same numbers:
 - the third-person camera over your right shoulder, pulled in so the ground never comes between you and it
 
 **Where you start:** where your save puts you, if the save is for this world. If you're inside a town, cave or dungeon,
-you start on its tile outside. Otherwise you start in your home town. The save is only read, never written.
+you start there too (see below). Otherwise you start in your home town. The save is only read, never written.
 
 **Your figure:** your class's model, scaled to 0.84 units tall like the raylib figures, with its idle and walk
 animations blended by speed. The stride is timed by distance, so the feet keep pace with the ground.
@@ -104,6 +104,7 @@ them as you move.
 - Space jumps.
 - Page Up and Page Down look up and down, and Home looks ahead.
 - Tab or Esc frees the pointer (then hold the right button to look). Clicking takes it back.
+- E uses what is in front of you (doors).
 - F12 saves a screenshot.
 
 **Controller:** the left stick walks and the right stick looks. L3 turns auto-run on and off. R3 steps the zoom, or
@@ -114,8 +115,47 @@ hold it and push the right stick to zoom smoothly.
 speed, a 90° turn, the jump height, and a 12-second walk that must never end up on a tile you can't walk on.
 
 Not yet:
-- Walking onto a town, cave or dungeon tile only shows its name, because the inside maps come later.
 - There's no aiming or attacking, no held weapons, no remapping of controller buttons, and no pause menu.
+
+## Towns, buildings, caves and dungeons (first pass, done)
+
+Every map of the world can now be visited. `GameMaps` makes them as `GetMap` does in `Game.cs`: same keys ("world",
+"place3", "place3/b2", "place5/L1"), same seeds, and your save's changes (opened doors, found secret walls) applied,
+read-only. `WorldBuilder.Show` builds a map the first time you go in and keeps the world and the last four places
+built (hidden) for going back.
+
+- **Towns** are outdoor maps (`WorldShape`, `WorldTerrain`, `WorldFoliage`) with `TownSites` on top: a log palisade
+  with a gatehouse and torches, half-timbered houses with plaster, tiled roofs, chimneys, windows with shutters and
+  flower boxes, shop signs, the temple's bell turret, and the well. Hills and forest rise outside the wall.
+- **Insides** (`LevelBuilder`, `RoomShape`): plank floors, plaster walls with skirting and beams, a boarded ceiling,
+  windows letting in daylight, a lantern, and a stone fireplace with a fire where the raylib game puts it (inn and
+  houses). Furniture (beds, tables with stools, barrels, weapon racks, armour stands, bookshelves, candles) is built
+  in code where the props are. Shops get a counter and shelves of goods; the inn a bar; the temple an altar.
+- **Dungeons**: brick walls with skirting and cornices, flagstones, wall torches (the nearest six burn, as in the raylib
+  game), wooden doors that swing open, cracked-looking secret walls.
+- **Caves**: every surface is pushed about by one smooth 3D noise field, so walls, floor and roof are lumpy but their
+  joins stay closed. Stalagmites, stalactites and glowing crystals; icy rock on Rimeholm, black stone in the Isles'
+  dungeons.
+- **Stairs**: the way down is a stairwell into the dark; the way up is a ladder through a hole in the roof (daylight
+  on the first level).
+- **Light**: sun and sky outdoors; indoors a warm dim room lit by its fire, lantern and windows; underground near
+  darkness with black fog and the torch you carry, which throws your shadow (Forward+ and point-light shadows are on).
+
+**Travel**, as in `Game.cs`: walking onto a town, cave or dungeon tile goes in (towns at the gate, levels at the foot
+of the ladder); the town gate and the first level's ladder lead back out onto the place's tile; walking into a house
+door goes inside, the inside door back to the street; stairs go down and ladders up. The screen fades to black on
+the way. Walking into a door opens it; so does walking into a secret wall. **E** (or the controller's south button)
+does the same to the square in front of you. Your save's map and square are where you start, whatever map it is.
+
+**Checks:** `WorldShots` now also shoots a town (gate, from above, a house), the inn and shop insides, and a cave and a
+dungeon level (from the ladder, the ladder, a door, the stairwell). The play test goes on into a dungeon, walks into a
+door (it must open) and climbs the ladder (it must end up back on the world).
+
+Not yet:
+- Sealing: the final place and the Shattered Isles aren't closed off (`SealedFalls`, `IsleSealed`).
+- No people, items, chests, enemies or bosses are shown, and traps don't spring (hidden traps look like floor).
+- As in the raylib game, the shop counter isn't solid: you can walk through it.
+- Caves are lit only by your torch and their crystals, so big chambers fade into the dark.
 
 ### Look: still to do
 
@@ -127,8 +167,8 @@ Not yet:
 
 ## What's left, in order
 
-1. **World on screen:** the first pass is done (above). Still to do: town, building, cave and dungeon maps (`TownGen`,
-   `Underground` already make them in Core), and the "look: still to do" list.
+1. **World on screen:** the first pass is done (above), with towns, buildings, caves and dungeons. Still to do: sealing,
+   people, items and enemies on the maps, and the "look: still to do" list.
 2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
    Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into

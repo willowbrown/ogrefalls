@@ -60,7 +60,7 @@ namespace OgreFalls.EditorTools
                 kb.MakeCurrent();
             }
 
-            var map = world.Map;
+            var map = world.Current;
             var pos = player.GamePosition;
             if (!map.Walkable(Mathf.RoundToInt(pos.x), Mathf.RoundToInt(pos.y))) offTiles++;
             float t = Time.time - stepStart;
@@ -107,10 +107,73 @@ namespace OgreFalls.EditorTools
                     Log($"long walk 12 s: from {mark} to {pos} on {map.Get(Mathf.RoundToInt(pos.x), Mathf.RoundToInt(pos.y))}; frames standing on an unwalkable tile: {offTiles}");
                     Shot("play-4-end");
                     Next(Keys());
-                    Finish("done", offTiles == 0 ? 0 : 2);
+                    var dungeon = world.Map.Places.Find(p => p.Kind == PlaceKind.Dungeon);
+                    if (dungeon == null || !player.TravelTo(dungeon.Key + "/L1")) { Finish("no dungeon to go into", 3); return; }
+                    return;
+                case 6:   // in the dungeon, at the foot of the ladder
+                    if (t < 1f) return;
+                    int lit = 0;
+                    foreach (var l in Object.FindObjectsByType<Light>()) if (l.enabled && l.gameObject.activeInHierarchy && l.type == LightType.Point) lit++;
+                    Log($"went into {player.MapKey} ({map.Name}), at {pos}; point lights on: {lit}");
+                    Shot("play-5-dungeon");
+                    // Stand a square away from a closed door, facing it, and walk into it.
+                    doorAt = new Vector2Int(-1, -1);
+                    for (int x = 0; x < map.W && doorAt.x < 0; x++)
+                        for (int z = 0; z < map.H && doorAt.x < 0; z++)
+                        {
+                            if (map.T[x, z] != Tile.Door) continue;
+                            for (int k = 0; k < 4; k++)
+                                if (map.Walkable(x + Dirs.DX[k], z + Dirs.DZ[k]))
+                                {
+                                    doorAt = new Vector2Int(x, z);
+                                    player.StandAt(x + Dirs.DX[k], z + Dirs.DZ[k], (k + 2) % 4);
+                                    break;
+                                }
+                        }
+                    Next(Keys());
+                    return;
+                case 7:
+                    if (t < 0.6f) return;
+                    Next(Keys(UnityEngine.InputSystem.Key.W));
+                    return;
+                case 8:   // walk into the door: it opens
+                    if (t < 1.2f) return;
+                    doorOpened = doorAt.x < 0 || map.Get(doorAt.x, doorAt.y) == Tile.DoorOpen;
+                    Log(doorAt.x < 0 ? "no closed door on this level" : $"walked into the door at {doorAt}: it is now {map.Get(doorAt.x, doorAt.y)}");
+                    Next(Keys());
+                    return;
+                case 9:
+                    if (t < 0.6f) return;
+                    Shot("play-6-door");
+                    // Stand beside the ladder, facing it, and walk onto it: back out to the world.
+                    for (int k = 0; k < 4; k++)
+                        if (map.Walkable(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k]))
+                        {
+                            player.StandAt(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k], (k + 2) % 4);
+                            break;
+                        }
+                    Next(Keys());
+                    return;
+                case 10:
+                    if (t < 0.5f) return;
+                    Next(Keys(UnityEngine.InputSystem.Key.W));
+                    return;
+                case 11:
+                    if (t < 1.5f) return;
+                    Next(Keys());
+                    return;
+                case 12:
+                    if (t < 1f) return;
+                    bool out_ = player.MapKey == "world";
+                    Log($"climbed the ladder: now on {player.MapKey} at {pos}");
+                    Shot("play-7-out");
+                    Finish("done", offTiles == 0 && doorOpened && out_ ? 0 : 2);
                     return;
             }
         }
+
+        static Vector2Int doorAt;
+        static bool doorOpened;
 
         static KeyboardState Keys(params Key[] keys) => new KeyboardState(keys);
 

@@ -22,15 +22,24 @@ namespace OgreFalls.World
             var chunks = new List<FoliageChunk>();
             var root = new GameObject("Foliage").transform;
             root.SetParent(parent, false);
-            for (int cz = 0; cz < map.H; cz += Chunk)
-                for (int cx = 0; cx < map.W; cx += Chunk)
+            // A town also gets woods on the hills around it, out to the edge of the land drawn.
+            bool town = map.Edge == Tile.TownWall;
+            townGround = Tile.Grass;
+            if (town)
+                for (int x = 0; x < map.W; x++)
+                    for (int z = 0; z < map.H; z++)
+                        if (map.T[x, z] == Tile.Snow || map.T[x, z] == Tile.Ash) townGround = map.T[x, z];
+            int lo = town ? -(int)WorldShape.Margin : 0;
+            for (int cz = lo; cz < map.H - lo; cz += Chunk)
+                for (int cx = lo; cx < map.W - lo; cx += Chunk)
                 {
                     var b = new MeshBuilder(Count);
-                    for (int z = cz; z < Mathf.Min(cz + Chunk, map.H); z++)
-                        for (int x = cx; x < Mathf.Min(cx + Chunk, map.W); x++)
+                    for (int z = cz; z < Mathf.Min(cz + Chunk, map.H - lo); z++)
+                        for (int x = cx; x < Mathf.Min(cx + Chunk, map.W - lo); x++)
                         {
-                            b.BeginGroup(z * map.W + x);
-                            Plant(b, shape, x, z, seed);
+                            b.BeginGroup(map.In(x, z) ? z * map.W + x : -1);
+                            if (town) PlantTown(b, shape, x, z, seed);
+                            else Plant(b, shape, x, z, seed);
                             b.EndGroup();
                         }
                     if (b.Empty) continue;
@@ -49,6 +58,48 @@ namespace OgreFalls.World
         }
 
         static float R(int x, int z, int i, int seed) => Noise.Hash(x * 7 + i, z * 13 + i * 3, seed);
+
+        static Tile townGround;
+
+        /// <summary>
+        /// In a town: a tree on each tree tile, bushes along the inside of the wall, and outside it woods that thicken up
+        /// the hills (conifers around a snowy town, dead trees around one on the ash).
+        /// </summary>
+        static void PlantTown(MeshBuilder b, WorldShape shape, int x, int z, int seed)
+        {
+            var map = shape.Map;
+            int s = seed + 2000;
+            void Tree(Vector3 p, float scale, int k)
+            {
+                if (townGround == Tile.Snow) Conifer(b, p, scale, k);
+                else if (townGround == Tile.Ash) DeadTree(b, p, scale, k, true);
+                else if (R(x, z, 30, s) < 0.3f) Conifer(b, p, scale, k);
+                else Broadleaf(b, p, scale, k, R(x, z, 31, s) > 0.5f);
+            }
+            if (map.In(x, z))
+            {
+                var t = map.T[x, z];
+                if (t == Tile.TownTree)
+                {
+                    // TownGen says oak or pine.
+                    var prop = map.Props.Find(p => Mathf.RoundToInt(p.X) == x && Mathf.RoundToInt(p.Z) == z);
+                    var at = Spot(shape, x, z, 1, s, 0.12f);
+                    float scale = 0.8f + R(x, z, 2, s) * 0.3f;
+                    if (townGround == Tile.Grass && prop != null) { if (prop.Sprite == "pine") Conifer(b, at, scale, x * 31 + z * 17); else Broadleaf(b, at, scale, x * 31 + z * 17, R(x, z, 31, s) > 0.5f); }
+                    else Tree(at, scale, x * 31 + z * 17);
+                }
+                else if (t == townGround && townGround != Tile.Ash && Near(map, x, z, Tile.TownWall) && R(x, z, 3, s) > 0.6f)
+                    Bush(b, Spot(shape, x, z, 4, s, 0.3f), x * 5 + z * 3);
+                return;
+            }
+            float d = Mathf.Max(Mathf.Max(-x, x - (map.W - 1)), Mathf.Max(-z, z - (map.H - 1)));
+            if (d < 3f) return;
+            float dense = Mathf.Clamp01((d - 3f) / 5f) * (0.45f + 0.6f * Noise.Fbm(x * 0.15f, z * 0.15f, s, 3));
+            for (int i = 0; i < 2; i++)
+                if (R(x, z, i, s) < dense * (i == 0 ? 0.9f : 0.5f))
+                    Tree(Spot(shape, x, z, i, s, 0.4f), 0.8f + R(x, z, i + 20, s) * 0.5f, x * 31 + z * 17 + i);
+            if (R(x, z, 9, s) < dense * 0.3f) Bush(b, Spot(shape, x, z, 9, s, 0.45f), x * 5 + z * 3);
+        }
 
         static void Plant(MeshBuilder b, WorldShape shape, int x, int z, int seed)
         {

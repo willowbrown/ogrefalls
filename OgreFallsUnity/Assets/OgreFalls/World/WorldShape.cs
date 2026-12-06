@@ -8,12 +8,14 @@ namespace OgreFalls.World
     /// One tile is one unit, and tile (x, z) covers x-0.5..x+0.5 (as in the raylib game), so game positions carry over.
     /// The tiles decide everything; the noise only adds shape. Water is at y = 0.
     /// </summary>
-    sealed class WorldShape
+    sealed class WorldShape : MapShape
     {
         public const float Margin = 24f;                  // open sea drawn around the map
         public const float MinY = -4f, MaxY = 16f;
 
-        public readonly GameMap Map;
+        readonly bool town;                               // a town map: open land all round, not sea
+        readonly float outsideBase;
+        readonly float[] outsideW;
         readonly int seed;
         readonly float[,] baseH;                          // per tile, before mountains and detail
         readonly float[,] peak;                           // per tile: 0 off the mountains, growing towards the middle of a range
@@ -25,6 +27,15 @@ namespace OgreFalls.World
             Map = map;
             this.seed = seed;
             int w = map.W, h = map.H;
+            town = map.Edge == Tile.TownWall;
+            // Around a town: its own ground (meadow, or snow or ash on the Isles), rising into hills. Around the world: sea.
+            var ground = Tile.Grass;
+            if (town)
+                for (int x = 0; x < w; x++)
+                    for (int z = 0; z < h; z++)
+                        if (map.T[x, z] == Tile.Snow || map.T[x, z] == Tile.Ash) ground = map.T[x, z];
+            outsideBase = town ? 0.3f + 0.16f * 5 + Rise(ground) : -3.5f;
+            outsideW = town ? TileWeights(ground) : TileWeights(Tile.Ocean);
             var water = Distance(map, (x, z) => Wet(map.T[x, z]));
             var land = Distance(map, (x, z) => !Wet(map.T[x, z]));
             var hills = Distance(map, (x, z) => map.T[x, z] != Tile.Mountain && map.T[x, z] != Tile.Volcano);
@@ -80,6 +91,8 @@ namespace OgreFalls.World
                 case Tile.Snow: Set(GroundTextures.Snow, 1); break;
                 case Tile.Ash: case Tile.Lava: Set(GroundTextures.Ash, 1); break;
                 case Tile.Volcano: Set(GroundTextures.Ash, 0.6f); Set(GroundTextures.Rock, 0.4f); break;
+                case Tile.TownTree: Set(GroundTextures.Forest, 0.6f); Set(GroundTextures.Grass, 0.4f); break;
+                case Tile.TownWall: case Tile.HouseWall: case Tile.HouseDoor: Set(GroundTextures.Dirt, 1); break;
                 default: Set(GroundTextures.Sand, 0.6f); Set(GroundTextures.Mud, 0.4f); break;   // sea and lake beds
             }
             return w;
@@ -111,7 +124,7 @@ namespace OgreFalls.World
             return d;
         }
 
-        float BaseAt(int x, int z) => Map.In(x, z) ? baseH[x, z] : -3.5f;
+        float BaseAt(int x, int z) => Map.In(x, z) ? baseH[x, z] : outsideBase;
         float PeakAt(int x, int z) => Map.In(x, z) ? peak[x, z] : 0f;
 
         static float Smooth(float t) => t * t * (3f - 2f * t);
@@ -147,6 +160,13 @@ namespace OgreFalls.World
                 h = Mathf.Max(h, cone);
             }
 
+            if (town)
+            {
+                // Past the town wall the land rolls up into wooded hills.
+                float d = Mathf.Max(Mathf.Max(-0.5f - x, x - (Map.W - 0.5f)), Mathf.Max(-0.5f - z, z - (Map.H - 0.5f)));
+                if (d > 0f) h += Smooth(Mathf.Clamp01((d - 3f) / 16f)) * (1f + 5f * Noise.Fbm(x * 0.07f, z * 0.07f, seed + 61, 4));
+            }
+
             float landness = Mathf.Clamp01((h + 0.1f) / 0.3f);
             h += (Noise.Fbm(x * 0.7f, z * 0.7f, seed + 41, 4) - 0.5f) * 0.14f * landness;
 
@@ -157,7 +177,7 @@ namespace OgreFalls.World
         }
 
         /// <summary>Where feet stand at a point: the ground, or the planks on a bridge or dock (WorldSites.Deck).</summary>
-        public float WalkHeight(float x, float z)
+        public override float WalkHeight(float x, float z)
         {
             float h = HeightAt(x, z);
             var t = Map.Get(Mathf.RoundToInt(x), Mathf.RoundToInt(z));
@@ -165,6 +185,22 @@ namespace OgreFalls.World
             if (t == Tile.Dock) return Mathf.Max(h, 0.18f);
             return Mathf.Max(h, 0f);
         }
+
+        /// <summary>The town wall and the houses (TownSites) stand up from the ground; out in the world nothing does.</summary>
+        public override float SolidTop(float x, float z)
+        {
+            if (!town) return float.MinValue;
+            int tx = Mathf.RoundToInt(x), tz = Mathf.RoundToInt(z);
+            switch (Map.Get(tx, tz))
+            {
+                case Tile.TownWall: return HeightAt(tx, tz) + TownSites.WallHeight;
+                case Tile.HouseWall: case Tile.HouseDoor: return HeightAt(tx, tz) + TownSites.HouseTop;
+                default: return float.MinValue;
+            }
+        }
+
+        /// <summary>The height a town is built at: its ground before the bumps (houses and walls stand on it).</summary>
+        public float TownFloor => outsideBase;
 
         /// <summary>Ground texture weights at a point, before slope and height (filled into w).</summary>
         public void WeightsAt(float x, float z, float[] w)
@@ -183,7 +219,7 @@ namespace OgreFalls.World
         void Add(float[] w, int x, int z, float k)
         {
             if (k <= 0) return;
-            if (!Map.In(x, z)) { w[GroundTextures.Sand] += k * 0.6f; w[GroundTextures.Mud] += k * 0.4f; return; }
+            if (!Map.In(x, z)) { for (int i = 0; i < w.Length; i++) w[i] += outsideW[i] * k; return; }
             var t = wTile[x, z];
             for (int i = 0; i < t.Length; i++) w[i] += t[i] * k;
         }
