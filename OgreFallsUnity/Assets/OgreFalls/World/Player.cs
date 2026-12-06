@@ -84,6 +84,7 @@ namespace OgreFalls.World
             if (cam == null) cam = Camera.main;
             settings = Storage.LoadSettings();
             if (!Application.isBatchMode) Sounds.Start(settings.Sound, settings.Volume);
+            StartDisplay();
             if (cam != null)
             {
                 fly = cam.GetComponent<FlyCamera>();
@@ -408,6 +409,8 @@ namespace OgreFalls.World
             var pad = Gamepad.current;
             Sounds.Update();
             AutoShot();
+            DisplayKeys(kb);
+            UpdateRumble(pad);
 
             if (kb != null && kb.f1Key.wasPressedThisFrame) SetFlying(!flying);
             if (kb != null && kb.f12Key.wasPressedThisFrame) Screenshot();
@@ -422,9 +425,10 @@ namespace OgreFalls.World
             }
             if (flying) { figure?.Animate(0f, dt); return; }
 
+            if (PadListen(kb, pad)) return;
             bool wasOpen = box.Open != null;
             bool menu = box.Input(kb, pad);
-            if (!wasOpen && !menu && !IsDead && !Travelling && ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame))) PauseMenu();
+            if (!wasOpen && !menu && !IsDead && !Travelling && ((kb != null && kb.escapeKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Menu))) PauseMenu();
             if (box.Open == null && !titleShown && !Application.isBatchMode) TitleScreen();
             UpdateMouseLock(kb, mouse);
             if (box.Open != null) SetCursor(false);
@@ -438,14 +442,14 @@ namespace OgreFalls.World
                 if (!IsDead)
                 {
                     Movement(kb, pad, dt);
-                    bool use = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+                    bool use = (kb != null && kb.eKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Use);
                     if (use && !Travelling) UseInFront();
                     bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && !cursorFree && !mouse.rightButton.isPressed)
-                        || (pad != null && (pad.buttonWest.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame));
+                        || PadPressed(pad, PadAction.Attack);
                     if (attack) { if (Me.Class == PartyClass.Archer && Me.HasBow && Me.Arrows > 0) Shoot("arrow"); else Attack(); }
-                    bool drink = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
+                    bool drink = (kb != null && kb.fKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Potion);
                     if (drink) Drink();
-                    bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
+                    bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Bag);
                     if (bag) trade.Bag();
                     if (kb != null && kb.pKey.wasPressedThisFrame) trade.PartyMenu();
                     if (kb != null && kb.mKey.wasPressedThisFrame) mapView.Cycle();
@@ -463,8 +467,17 @@ namespace OgreFalls.World
                         if (kb.hKey.wasPressedThisFrame) Say(Me.Eat(life?.Party));
                         if (kb.rKey.wasPressedThisFrame) ReadRecall();
                     }
-                    if (pad != null && pad.rightShoulder.wasPressedThisFrame) Ability();
-                    if (pad != null && pad.leftShoulder.wasPressedThisFrame) Shoot("arrow");
+                    if (PadPressed(pad, PadAction.Skill)) Ability();
+                    if (PadPressed(pad, PadAction.Arrow)) Shoot("arrow");
+                    if (PadPressed(pad, PadAction.FireScroll)) Shoot("fire");
+                    if (PadPressed(pad, PadAction.ThunderScroll)) Say(life?.CastThunder(pos));
+                    if (PadPressed(pad, PadAction.Elixir)) Say(Me.DrinkElixir());
+                    if (PadPressed(pad, PadAction.Recall)) ReadRecall();
+                    if (PadPressed(pad, PadAction.Party)) trade.PartyMenu();
+                    if (PadPressed(pad, PadAction.Stats)) box.Show(CharacterSheet());
+                    if (PadPressed(pad, PadAction.Map)) mapView.Cycle();
+                    if (PadPressed(pad, PadAction.Eat)) Say(Me.Eat(life?.Party));
+                    if (PadPressed(pad, PadAction.LookAhead)) pitchTarget = 0f;
                 }
                 else if (time - slainAt > 2.5f && box.Open == null) DeathScreen();
             }
@@ -591,7 +604,7 @@ namespace OgreFalls.World
         {
             if (pad == null) return;
             var r = Dead(pad.rightStick.ReadValue());
-            bool zoomNow = pad.rightStickButton.isPressed;
+            bool zoomNow = pads.Held(pad, PadAction.Zoom);
             if (zoomNow && r.y != 0)
             {
                 camDist = Mathf.Clamp(camDist - r.y * 3f * dt, 0.4f, 5f);   // stick down pulls back, up moves in
@@ -610,7 +623,7 @@ namespace OgreFalls.World
             zoomHeld = zoomNow;
             if (r.x != 0) { yawTarget += r.x * Mathf.Abs(r.x) * PadLookYaw * dt; yaw = yawTarget; }
             if (r.y != 0) SetPitch(pitchTarget + r.y * Mathf.Abs(r.y) * PadLookPitch * dt);
-            if (pad.leftStickButton.wasPressedThisFrame) autoRunPad = !autoRunPad;
+            if (PadPressed(pad, PadAction.AutoRun)) autoRunPad = !autoRunPad;
         }
 
         // ------------------------------------------------------------------ walking

@@ -776,6 +776,11 @@ namespace OgreFalls.EditorTools
                     var loop = Sfx.OutdoorAmbience();
                     sounds = made.Length == System.Enum.GetValues(typeof(Snd)).Length && made.All(m => m.Dry.Length >= 2 && m.Dry.All(x => x.Length > 100 && x.All(v => !float.IsNaN(v) && System.Math.Abs(v) <= 1f)) && m.Cave.Length == m.Dry.Length) && loop.Length == Sfx.Rate * 16;
                     Log($"sounds: {made.Length} made, {made.Sum(m => m.Dry.Length)} takes, loop {loop.Length / (float)Sfx.Rate:0.0} s, in {Time.realtimeSinceStartup - t0:0.0} s");
+                    string swapped = player.AssignPad(PadAction.Eat, PadMap.LeftFaceUp);
+                    bool remapOk = player.PadButton(PadAction.Eat) == PadMap.LeftFaceUp && player.PadButton(PadAction.Elixir) == PadMap.NotSet;
+                    player.ResetPad();
+                    remapped = remapOk && player.PadButton(PadAction.Elixir) == PadMap.LeftFaceUp && player.PadButton(PadAction.Eat) == PadMap.NotSet;
+                    Log($"controller: {swapped} Reset: {remapped}");
                     menus = sheet.Lines.Count > 3 && frozen && !player.IsFrozen;
                     Log($"menus: sheet \"{sheet.Title}\" with {sheet.Lines.Count} lines, first \"{sheet.Lines[0]}\"; paused {frozen}, resumed {!player.IsFrozen}");
                 }
@@ -909,14 +914,14 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 99:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
         static bool doorOpened, picked, approached;
-        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune;
+        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune, remapped;
         static Vector2Int chillFrom; static int chillDir; static float walkFree; static Enemy gnasher;
         static System.Collections.Generic.IEnumerable<(int x, int z)> Around(int cx, int cz, int r) { for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) yield return (x, z); }
         static string talkedTo, said;

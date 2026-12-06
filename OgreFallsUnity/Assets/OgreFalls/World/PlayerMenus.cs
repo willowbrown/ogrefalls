@@ -69,6 +69,8 @@ namespace OgreFalls.World
             d.Options.Add(("Resume", null));
             d.Options.Add(("Save now", () => Say(SaveGame() ? "Game saved." : "Couldn't save the game.")));
             d.Options.Add(("Controls", () => ShowControls(PauseMenu)));
+            d.Options.Add(($"Display: {DisplayModeName} (F11 to switch)", () => { ToggleFullscreen(); PauseMenu(); }));
+            d.Options.Add(("Controller buttons", () => ControllerPage()));
             d.Options.Add(("Title screen", () => { SaveGame(); TitleScreen(); }));
             d.Options.Add(("Save and quit", () => { SaveGame(); Quit(); }));
             box.Show(d);
@@ -79,8 +81,8 @@ namespace OgreFalls.World
             var d = new Dialog { Title = "Controls", Pauses = true };
             d.Lines.Add("WASD walk, mouse look, Space jump, E talk or use, left click attack, mouse wheel zoom.");
             d.Lines.Add("T class ability, Z arrow, X fire scroll, C thunder scroll, Q frost scroll, F potion, G elixir.");
-            d.Lines.Add("I character sheet, B bag, P party, M map ([ and ] zoom), Tab frees the mouse, Esc pause, V sound, - and = volume, F12 screenshot.");
-            d.Lines.Add("Pad: left stick walk, right stick look, A use, X or RT attack, Y potion, RB ability, LB arrow, Back bag, L3 auto-run, Start pause.");
+            d.Lines.Add("H eat, R Scroll of Return, I character sheet, B bag, P party, M map ([ and ] zoom), Tab frees the mouse, Esc pause, V sound, - and = volume, F11 full screen, F12 screenshot.");
+            d.Lines.Add("Controller: left stick walk (L3 auto-run), right stick look. " + string.Join(", ", PadMap.Order.Where(a => pads[a] != PadMap.NotSet).Select(a => $"{PadMap.ButtonName(pads[a])} {PadMap.Names[a].ToLowerInvariant()}")) + ". Change them under Controller buttons in the pause menu.");
             d.Options.Add(("Back", back));
             box.Show(d);
         }

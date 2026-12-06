@@ -105,8 +105,32 @@ namespace OgreFalls
             }
         }
 
+        /// <summary>The controller buttons (controller.json, shared with the raylib version): action name to button number.</summary>
+        public static Dictionary<string, int>? LoadPad()
+        {
+            try
+            {
+                string p = Path.Combine(Dir, "controller.json");
+                return File.Exists(p) ? JsonConvert.DeserializeObject<Dictionary<string, int>>(File.ReadAllText(p)) : null;
+            }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
+        }
+
+        public static bool SavePad(Dictionary<string, int> buttons)
+        {
+            if (Off) return true;
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                File.WriteAllText(Path.Combine(Dir, "controller.json"), JsonConvert.SerializeObject(buttons));
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+
         public static void SaveSettings(Settings s)
         {
+            if (Off) return;
             try
             {
                 Directory.CreateDirectory(Dir);
