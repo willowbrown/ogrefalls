@@ -146,7 +146,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 110977332}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 42c3ee2c72f871b44ae375bfb658c032, type: 3}
   m_Name: 
@@ -265,6 +265,162 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 110977332}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &317720271
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 317720273}
+  - component: {fileID: 317720272}
+  m_Layer: 0
+  m_Name: Player
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &317720272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 317720271}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3666d9b0fe66d242872405e08acadb2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: OgreFalls.World::OgreFalls.World.Player
+  world: {fileID: 384627993}
+  cam: {fileID: 110977336}
+  classModels:
+  - key: king
+    prefab: {fileID: 2242888416370347441, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    clips:
+    - {fileID: -469540091750951958, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -6380279988717983294, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -5092696021460096449, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -2470511346099515263, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 3481070635637110938, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 2137333699265119369, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -7237775857883610859, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -4174853975893350439, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 3568922640676106009, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 1931280516696550973, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 110903634868714621, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 7640950437425573896, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 4808069892140232304, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -1208920132165896793, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -8476312247561713875, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -5080891879877817796, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -6775655124958314706, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 7457237837313711589, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -7059196334772168496, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -6736537688726264772, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 8691646139960855686, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -7290020374173886615, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: 115272919119951351, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+    - {fileID: -8175521401291365344, guid: 8da9d9c8f0a42e240ab4c9373963097b, type: 3}
+  - key: adventurer-woman
+    prefab: {fileID: 2242888416370347441, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    clips:
+    - {fileID: -469540091750951958, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -6380279988717983294, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -5092696021460096449, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -2470511346099515263, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 3481070635637110938, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 2137333699265119369, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -7237775857883610859, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -4174853975893350439, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 3568922640676106009, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 1931280516696550973, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 110903634868714621, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 7640950437425573896, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 4808069892140232304, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -1208920132165896793, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -8476312247561713875, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -5080891879877817796, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -6775655124958314706, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 7457237837313711589, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -7059196334772168496, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -6736537688726264772, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 8691646139960855686, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -7290020374173886615, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: 115272919119951351, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+    - {fileID: -8175521401291365344, guid: 860c98a941bf5a240826bd390e126b9d, type: 3}
+  - key: woman-green-dress
+    prefab: {fileID: 2242888416370347441, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    clips:
+    - {fileID: -469540091750951958, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -6380279988717983294, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -5092696021460096449, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -2470511346099515263, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 3481070635637110938, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 2137333699265119369, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -7237775857883610859, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -4174853975893350439, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 3568922640676106009, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 1931280516696550973, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 110903634868714621, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 7640950437425573896, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 4808069892140232304, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -1208920132165896793, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -8476312247561713875, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -5080891879877817796, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -6775655124958314706, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 7457237837313711589, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -7059196334772168496, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -6736537688726264772, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 8691646139960855686, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -7290020374173886615, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: 115272919119951351, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+    - {fileID: -8175521401291365344, guid: a2a759400f44c2a4ba261100466f472b, type: 3}
+  - key: adventurer-man
+    prefab: {fileID: 2242888416370347441, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    clips:
+    - {fileID: -469540091750951958, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -6380279988717983294, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -5092696021460096449, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -2470511346099515263, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 3481070635637110938, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 2137333699265119369, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -7237775857883610859, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -4174853975893350439, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 3568922640676106009, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 1931280516696550973, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 110903634868714621, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 7640950437425573896, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 4808069892140232304, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -1208920132165896793, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -8476312247561713875, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -5080891879877817796, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -6775655124958314706, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 7457237837313711589, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -7059196334772168496, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -6736537688726264772, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 8691646139960855686, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -7290020374173886615, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: 115272919119951351, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+    - {fileID: -8175521401291365344, guid: 2764cf0b48f6e9f4d89aab025d354a2c, type: 3}
+  defaultClass: 0
+--- !u!4 &317720273
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 317720271}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -428,3 +584,4 @@ SceneRoots:
   - {fileID: 1721454985}
   - {fileID: 384627994}
   - {fileID: 110977337}
+  - {fileID: 317720273}

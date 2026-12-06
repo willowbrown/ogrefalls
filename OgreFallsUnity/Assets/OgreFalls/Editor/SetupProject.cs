@@ -69,7 +69,9 @@ namespace OgreFalls.EditorTools
             SetInputSystemOnly();
 
             MakeMaterials();
+            ReimportModelsForUrp();
             if (!File.Exists(ScenePath)) MakeScene();
+            AddPlayer();
             AssetDatabase.SaveAssets();
             Debug.Log("OgreFalls: project set up (URP, depth texture, Input System, materials, World scene).");
         }
@@ -138,6 +140,71 @@ namespace OgreFalls.EditorTools
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        /// <summary>
+        /// glTFast picks its shaders for the render pipeline active when a model is imported. Models imported before URP
+        /// was switched on have built-in pipeline shaders (they draw magenta); import those again.
+        /// </summary>
+        static void ReimportModelsForUrp()
+        {
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("", new[] { Characters.TrimEnd('/') }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith(".glb")) continue;
+                bool stale = false;
+                foreach (var a in AssetDatabase.LoadAllAssetsAtPath(path))
+                    if (a is Material m && m.shader != null && !m.shader.name.StartsWith("Shader Graphs/")) stale = true;
+                if (!stale) continue;
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                n++;
+            }
+            if (n > 0) Debug.Log($"OgreFalls: imported {n} character models again for URP.");
+        }
+
+        const string Characters = "Assets/OgreFalls/Characters/";
+        // The model for each class, in PartyClass order (as CharacterModels.cs in the raylib game).
+        static readonly string[] ClassModelFiles = { "king", "adventurer-woman", "woman-green-dress", "adventurer-man" };
+
+        /// <summary>Puts the player in the World scene (if it isn't there yet) and gives it the class models.</summary>
+        static void AddPlayer()
+        {
+            var active = SceneManager.GetActiveScene();
+            Scene scene;
+            if (active.path == ScenePath) scene = active;
+            else
+            {
+                if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
+            var player = Object.FindAnyObjectByType<Player>();
+            if (player == null) player = new GameObject("Player").AddComponent<Player>();
+            player.world = Object.FindAnyObjectByType<WorldBuilder>();
+            player.cam = Camera.main;
+            var models = new CharacterModel[ClassModelFiles.Length];
+            for (int i = 0; i < models.Length; i++)
+            {
+                string path = Characters + ClassModelFiles[i] + ".glb";
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null) Debug.LogWarning("OgreFalls: missing model " + path);
+                var clips = new System.Collections.Generic.List<AnimationClip>();
+                foreach (var a in AssetDatabase.LoadAllAssetsAtPath(path))
+                    if (a is AnimationClip c && !c.name.StartsWith("__preview__")) clips.Add(c);
+                models[i] = new CharacterModel { key = ClassModelFiles[i], prefab = prefab, clips = clips.ToArray() };
+            }
+            player.classModels = models;
+            EditorUtility.SetDirty(player);
+
+            // The free camera stays on the camera, switched off until F1.
+            if (player.cam != null && player.cam.TryGetComponent<FlyCamera>(out var fly) && fly.enabled)
+            {
+                fly.enabled = false;
+                EditorUtility.SetDirty(fly);
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
     }
 }

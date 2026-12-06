@@ -29,6 +29,38 @@ namespace OgreFalls.World
 
         public void Tri(int sub, int a, int b, int c) { var l = subs[sub]; l.Add(a); l.Add(b); l.Add(c); }
 
+        // Groups: runs of triangles tagged with a key (a tile), so they can be left out later (FoliageChunk).
+        public readonly List<(int key, int sub, int start, int count)> Groups = new List<(int, int, int, int)>();
+        int groupKey = -1;
+        int[] groupStart;
+
+        /// <summary>Tags the triangles added from now until EndGroup with key.</summary>
+        public void BeginGroup(int key)
+        {
+            EndGroup();
+            groupKey = key;
+            if (groupStart == null) groupStart = new int[subs.Length];
+            for (int i = 0; i < subs.Length; i++) groupStart[i] = subs[i].Count;
+        }
+
+        /// <summary>Ends the current group; returns its key (or -1) so it can be begun again.</summary>
+        public int EndGroup()
+        {
+            int key = groupKey;
+            if (key < 0) return -1;
+            for (int i = 0; i < subs.Length; i++)
+                if (subs[i].Count > groupStart[i]) Groups.Add((key, i, groupStart[i], subs[i].Count - groupStart[i]));
+            groupKey = -1;
+            return key;
+        }
+
+        public int[][] Indices()
+        {
+            var a = new int[subs.Length][];
+            for (int i = 0; i < subs.Length; i++) a[i] = subs[i].ToArray();
+            return a;
+        }
+
         /// <summary>A tapered, slightly bent tube from a to b (tree trunks, branches, logs).</summary>
         public void Tube(int sub, Vector3 a, Vector3 b, float ra, float rb, int sides, float bend, int seed)
         {

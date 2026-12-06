@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,10 +14,12 @@ namespace OgreFalls.World
         public const int Bark = 0, Leaves = 1, LeavesDark = 2, Needles = 3, Rock = 4, JungleLeaves = 5, Count = 6;
         const int Chunk = 16;
 
-        public static void Build(WorldShape shape, int seed, Material[] mats, Transform parent)
+        /// <summary>Builds the foliage; returns the chunks, which can leave tiles out (key z * W + x; see FoliageChunk).</summary>
+        public static List<FoliageChunk> Build(WorldShape shape, int seed, Material[] mats, Transform parent)
         {
             var map = shape.Map;
             current = shape;
+            var chunks = new List<FoliageChunk>();
             var root = new GameObject("Foliage").transform;
             root.SetParent(parent, false);
             for (int cz = 0; cz < map.H; cz += Chunk)
@@ -25,16 +28,24 @@ namespace OgreFalls.World
                     var b = new MeshBuilder(Count);
                     for (int z = cz; z < Mathf.Min(cz + Chunk, map.H); z++)
                         for (int x = cx; x < Mathf.Min(cx + Chunk, map.W); x++)
+                        {
+                            b.BeginGroup(z * map.W + x);
                             Plant(b, shape, x, z, seed);
+                            b.EndGroup();
+                        }
                     if (b.Empty) continue;
                     var go = new GameObject($"Foliage {cx},{cz}");
                     go.transform.SetParent(root, false);
-                    go.AddComponent<MeshFilter>().sharedMesh = b.ToMesh(go.name);
+                    var mesh = b.ToMesh(go.name);
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var r = go.AddComponent<MeshRenderer>();
                     r.sharedMaterials = mats;
                     r.shadowCastingMode = ShadowCastingMode.On;
-                    go.isStatic = true;
+                    var chunk = go.AddComponent<FoliageChunk>();
+                    chunk.Init(mesh, b.Indices(), b.Groups);
+                    chunks.Add(chunk);
                 }
+            return chunks;
         }
 
         static float R(int x, int z, int i, int seed) => Noise.Hash(x * 7 + i, z * 13 + i * 3, seed);
@@ -207,7 +218,9 @@ namespace OgreFalls.World
             if (hi - lo > 0.3f) return;
             p.y = lo;
             var r = new Vector3(size * (0.9f + Noise.Hash(seed, 0, 6) * 0.5f), size * (0.6f + Noise.Hash(seed, 1, 6) * 0.4f), size * (0.9f + Noise.Hash(seed, 2, 6) * 0.5f));
+            int key = b.EndGroup();   // boulders always show: only trees and bushes make way for the camera
             b.Blob(Rock, p + Vector3.up * r.y * 0.15f, r, 0.3f, seed, 2);   // sunk well in, so it sits on slopes
+            if (key >= 0) b.BeginGroup(key);
         }
     }
 }

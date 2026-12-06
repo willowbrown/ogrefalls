@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace OgreFalls.World
 {
     /// <summary>
-    /// A camera for looking around the world while it's being built (not the game's player).
+    /// A free camera for looking around the world (F1 switches between it and the player).
     /// WASD move, Space / Ctrl up and down, Shift faster, hold the right mouse button to look.
     /// G walks on the ground at eye height, Tab jumps to the next town / cave / dungeon, Home goes back to the start,
     /// N builds a new world, F12 saves a screenshot. A gamepad works too (sticks, triggers up/down, A to walk).
@@ -22,8 +22,17 @@ namespace OgreFalls.World
 
         void Start()
         {
-            if (world == null) world = FindFirstObjectByType<WorldBuilder>();
-            GoToStart();
+            if (world == null) world = FindAnyObjectByType<WorldBuilder>();
+            if (FindAnyObjectByType<Player>() == null) GoToStart();
+        }
+
+        /// <summary>Switched on from the player (F1): carry on from where the player's camera is.</summary>
+        void OnEnable()
+        {
+            var e = transform.eulerAngles;
+            yaw = e.y;
+            pitch = Mathf.DeltaAngle(0f, e.x);
+            walking = false;
         }
 
         public void GoToStart()
@@ -83,7 +92,7 @@ namespace OgreFalls.World
                 : (look * new Vector3(move.x, 0, move.z) + Vector3.up * move.y) * speed * fast * dt;
             var p = transform.position + delta;
 
-            float ground = world.Shape.HeightAt(p.x, p.z);
+            float ground = world.Shape.HeightAt(p.x, -p.z);   // game z is Unity -z (GameSpace)
             if (walking) p.y = Mathf.Max(ground, 0f) + eyeHeight;
             else p.y = Mathf.Max(p.y, Mathf.Max(ground, 0.1f) + 0.25f);
             transform.position = p;
@@ -108,7 +117,7 @@ namespace OgreFalls.World
             if (places.Count == 0) return;
             placeIndex = (placeIndex + 1) % places.Count;
             var pl = places[placeIndex];
-            var target = new Vector3(pl.X, world.Shape.HeightAt(pl.X, pl.Z), pl.Z);
+            var target = GameSpace.ToUnity(pl.X, world.Shape.HeightAt(pl.X, pl.Z), pl.Z);
             yaw = 20f;
             pitch = 22f;
             transform.position = target + Vector3.up * 1.4f - Quaternion.Euler(0, yaw, 0) * Vector3.forward * 2.6f;

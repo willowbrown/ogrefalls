@@ -1,0 +1,477 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace OgreFalls.World
+{
+    /// <summary>
+    /// You, walking the outdoor world: ported from the raylib game (Realtime.cs, GameAim.cs, GameMouse.cs, GamePad.cs)
+    /// with the same speeds, collision, jump and third-person camera. Positions and angles are kept in the game's own
+    /// coordinates (see GameSpace) so the numbers match the raylib game and its saves; only drawing converts.
+    ///
+    /// Keys: WASD or the arrow keys walk (A/D step sideways, Left/Right turn), the mouse looks, Space jumps, the wheel
+    /// zooms, both mouse buttons walk forward, Page Up / Page Down look up and down and Home looks ahead, Tab (or Esc)
+    /// frees the mouse pointer (then hold the right button to look). A controller: left stick walks, right stick looks,
+    /// L3 auto-runs, R3 steps the zoom (or hold it and push the right stick). F1 switches to the free camera, F12 saves
+    /// a screenshot.
+    /// </summary>
+    public sealed class Player : MonoBehaviour
+    {
+        public WorldBuilder world;
+        public Camera cam;
+        [Tooltip("The four classes' models, in PartyClass order: warrior, archer, cleric, mage.")]
+        public CharacterModel[] classModels = new CharacterModel[4];
+        [Tooltip("The class shown when there's no saved game.")]
+        public PartyClass defaultClass = PartyClass.Warrior;
+
+        // As in the raylib game (Realtime.cs, GameAim.cs, GameMouse.cs, GamePad.cs).
+        const float WalkSpeed = 3.3f, TurnSpeed = 150f, BodyRadius = 0.27f;
+        const float JumpSpeed = 3.4f, JumpGravity = 15f, JumpAir = 2 * JumpSpeed / JumpGravity;
+        const float MaxPitch = 55f, PitchKeySpeed = 70f, MouseLookSpeed = 0.22f;
+        const float StickDead = 0.2f, PadLookYaw = 170f, PadLookPitch = 100f;
+        const float FigureHeight = 0.84f;
+        static readonly float[] ZoomSteps = { 0.6f, 1.4f, 2.3f, 3.4f, 5f };
+
+        GameMap map;
+        WorldShape shape;
+        Vector2 pos, lastPos;           // game coordinates (the raylib posTo)
+        float yaw, yawTarget, pitch, pitchTarget, camDist = 2.3f;
+        float time, jumpAt = -10f, footY;
+        bool autoRun, autoRunPad, cursorFree, cursorLocked, skipDelta, flying, zoomHeld, zoomStickUsed;
+        int tileX, tileZ;
+        PartyClass cls;
+        CharacterFigure figure;
+        FlyCamera fly;
+        string message = "";
+        float messageUntil, waterMsgAt, hintUntil;
+
+        public Vector2 GamePosition => pos;
+        public float Yaw => yaw;
+
+        void Start()
+        {
+            if (world == null) world = FindAnyObjectByType<WorldBuilder>();
+            if (cam == null) cam = Camera.main;
+            if (cam != null)
+            {
+                fly = cam.GetComponent<FlyCamera>();
+                if (fly != null) fly.enabled = false;
+            }
+        }
+
+        void OnDisable() => SetCursor(false);
+
+        void OnDestroy() => figure?.Destroy();
+
+        // ------------------------------------------------------------------ arriving
+
+        /// <summary>
+        /// Puts you in a newly built world: where your save says you are if it is this world and you were outdoors,
+        /// outside the town, cave or dungeon you were in, or else in your home town. The save is only read.
+        /// </summary>
+        void Spawn()
+        {
+            map = world.Map;
+            shape = world.Shape;
+            SaveData save = null;
+            try { if (Storage.HasSave) save = Storage.Load(); }
+            catch (System.Exception e) { Debug.LogWarning("OgreFalls: couldn't read the save: " + e.Message); }
+
+            cls = save != null ? save.PlayerClass : defaultClass;
+            pos = world.StartTile;
+            yaw = world.StartYaw;
+            if (save != null && save.Seed == world.BuiltSeed)
+            {
+                if (save.MapKey == map.Key && map.Walkable(save.X, save.Z)) { pos = new Vector2(save.X, save.Z); yaw = save.Dir * 90f; }
+                else if (PlaceOf(save.MapKey) is Place p) pos = new Vector2(p.X, p.Z);
+            }
+            yawTarget = yaw;
+            pitch = pitchTarget = 0f;
+            lastPos = pos;
+            tileX = Mathf.RoundToInt(pos.x); tileZ = Mathf.RoundToInt(pos.y);   // the square you start on doesn't trigger
+            footY = shape.WalkHeight(pos.x, pos.y);
+
+            figure?.Destroy();
+            figure = MakeFigure(cls);
+            figure.Root.transform.SetParent(transform, false);
+            hintUntil = time + 14f;
+            Say($"You are in {map.Name}.");
+        }
+
+        /// <summary>The place a save's map key is in or under ("place3", or a building or level inside it).</summary>
+        Place PlaceOf(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            Place best = null;
+            foreach (var p in map.Places)
+            {
+                string k = p.Key;
+                if (!key.StartsWith(k) || (key.Length > k.Length && char.IsDigit(key[k.Length]))) continue;
+                if (best == null || k.Length > best.Key.Length) best = p;
+            }
+            return best;
+        }
+
+        CharacterFigure MakeFigure(PartyClass c)
+        {
+            var m = classModels != null && (int)c < classModels.Length ? classModels[(int)c] : null;
+            if (m != null && m.prefab != null) return new CharacterFigure(m, FigureHeight, Wear(c));
+            // No model assigned: a plain stand-in of the right height.
+            Debug.LogWarning($"OgreFalls: no model for the {c}; run OgreFalls > Set Up Project.");
+            var stand = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            DestroyImmediate(stand.GetComponent<Collider>());
+            stand.transform.localScale = new Vector3(0.3f, FigureHeight * 0.5f, 0.3f);
+            stand.transform.localPosition = Vector3.up * FigureHeight * 0.5f;
+            var holder = new CharacterModel { key = c.ToString(), prefab = stand, clips = null };
+            var f = new CharacterFigure(holder, FigureHeight, null);
+            Destroy(stand);
+            return f;
+        }
+
+        /// <summary>Clothes recoloured per class, as CharacterModels.cs in the raylib game.</summary>
+        internal static (string, Color32)[] Wear(PartyClass c)
+        {
+            switch (c)
+            {
+                case PartyClass.Cleric: return new (string, Color32)[] { ("LimeGreen", new Color32(240, 240, 230, 255)), ("Red", new Color32(210, 170, 60, 255)) };
+                case PartyClass.Mage: return new (string, Color32)[] { ("Green", new Color32(170, 45, 45, 255)), ("LightGreen", new Color32(120, 30, 30, 255)), ("Hair", new Color32(60, 35, 25, 255)) };
+                default: return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ each frame
+
+        void Update()
+        {
+            if (world == null || world.Map == null || cam == null) return;
+            if (world.Map != map) Spawn();
+            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            time += dt;
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            var pad = Gamepad.current;
+
+            if (kb != null && kb.f1Key.wasPressedThisFrame) SetFlying(!flying);
+            if (kb != null && kb.f12Key.wasPressedThisFrame) Screenshot();
+            if (flying) { figure?.Animate(0f, dt); return; }
+
+            UpdateMouseLock(kb, mouse);
+            HandleMouse(mouse);
+            TurnKeys(kb, pad, dt);
+            if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
+            Movement(kb, pad, dt);
+
+            yaw += (yawTarget - yaw) * Mathf.Min(1f, dt * 12f);
+            pitch += (pitchTarget - pitch) * Mathf.Min(1f, dt * 12f);
+
+            // Feet follow the ground (eased a little, so steps up onto a bridge don't jolt).
+            float ground = shape.WalkHeight(pos.x, pos.y);
+            footY += (ground - footY) * (1f - Mathf.Exp(-dt * 20f));
+            float jumpY = HopHeight(time - jumpAt);
+
+            figure.Root.transform.SetPositionAndRotation(GameSpace.ToUnity(pos, footY + jumpY), Quaternion.Euler(0f, yaw, 0f));
+            figure.Animate(Vector2.Distance(pos, lastPos), dt);
+            figure.SetVisible(camDist > 0.5f);   // pulled right in, the view is through your eyes
+            lastPos = pos;
+
+            var centre = GameSpace.ToUnity(pos, footY + 0.72f + jumpY * 0.5f);   // the camera rises a little as you jump
+            var eye = CameraEye(centre);
+            cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(-pitch, yaw, 0f));
+            UpdateClearing(eye);
+        }
+
+        readonly System.Collections.Generic.HashSet<int> clearing = new System.Collections.Generic.HashSet<int>();
+        static readonly Vector2[] Around = { Vector2.zero, Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+
+        /// <summary>
+        /// As in the raylib game, no trees on your tile or where the camera is, so it never ends up inside a crown. Here
+        /// crowns reach further, so the tiles along the line from you to the camera, and a little to each side, are clear.
+        /// </summary>
+        void UpdateClearing(Vector3 eye)
+        {
+            clearing.Clear();
+            var to = GameSpace.ToGame(eye);
+            int n = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(pos, to) / 0.25f));
+            for (int i = 0; i <= n; i++)
+            {
+                var p = Vector2.Lerp(pos, to, i / (float)n);
+                foreach (var o in Around)
+                {
+                    int x = Mathf.RoundToInt(p.x + o.x * 0.55f), z = Mathf.RoundToInt(p.y + o.y * 0.55f);
+                    if (map.In(x, z)) clearing.Add(z * map.W + x);
+                }
+            }
+            world.ClearFoliage(clearing);
+        }
+
+        void SetFlying(bool on)
+        {
+            flying = on;
+            if (fly != null) fly.enabled = on;
+            if (on) { SetCursor(false); clearing.Clear(); world.ClearFoliage(clearing); }   // every tree back for the free camera
+            else skipDelta = true;
+            Say(on ? "Free camera (F1 to come back)." : "");
+        }
+
+        // ------------------------------------------------------------------ looking
+
+        void SetPitch(float deg) => pitch = pitchTarget = Mathf.Clamp(deg, -MaxPitch, MaxPitch);
+
+        /// <summary>The pointer is hidden and the mouse steers while you play; Tab or Esc frees it (hold right to look).</summary>
+        void UpdateMouseLock(Keyboard kb, Mouse mouse)
+        {
+            if (kb != null && kb.tabKey.wasPressedThisFrame) cursorFree = !cursorFree;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) cursorFree = true;
+            if (cursorFree && mouse != null && mouse.leftButton.wasPressedThisFrame && Application.isFocused) cursorFree = false;
+            bool look = Application.isFocused && (!cursorFree || (mouse != null && mouse.rightButton.isPressed));
+            SetCursor(look);
+        }
+
+        void SetCursor(bool locked)
+        {
+            if (locked == cursorLocked && Cursor.lockState == (locked ? CursorLockMode.Locked : CursorLockMode.None)) return;
+            cursorLocked = locked;
+            skipDelta = true;   // the first movement after hiding the pointer can be a jump
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        void HandleMouse(Mouse mouse)
+        {
+            if (mouse == null) return;
+            if (cursorLocked)
+            {
+                var d = mouse.delta.ReadValue();
+                if (skipDelta) { skipDelta = false; d = Vector2.zero; }
+                if (d.x != 0) { yawTarget += d.x * MouseLookSpeed; yaw = yawTarget; }
+                if (d.y != 0) SetPitch(pitchTarget + d.y * MouseLookSpeed);   // Unity's mouse y points up; raylib's down
+            }
+            float wheel = mouse.scroll.ReadValue().y;
+            if (wheel != 0) camDist = Mathf.Clamp(camDist - Mathf.Sign(wheel) * 0.35f, 0.4f, 5f);
+            autoRun = mouse.leftButton.isPressed && mouse.rightButton.isPressed;   // both buttons walk forward
+        }
+
+        /// <summary>Left and right arrows turn; Page Up / Page Down look up and down; Home looks ahead; and the right stick.</summary>
+        void TurnKeys(Keyboard kb, Gamepad pad, float dt)
+        {
+            PadLook(pad, dt);
+            if (kb == null) return;
+            int k = (kb.leftArrowKey.isPressed ? -1 : 0) + (kb.rightArrowKey.isPressed ? 1 : 0);
+            if (k != 0) { yawTarget += k * TurnSpeed * dt; yaw = yawTarget; }
+            int p = (kb.pageUpKey.isPressed ? 1 : 0) - (kb.pageDownKey.isPressed ? 1 : 0);
+            if (p != 0) SetPitch(pitchTarget + p * PitchKeySpeed * dt);
+            if (kb.homeKey.wasPressedThisFrame) pitchTarget = 0f;
+        }
+
+        static Vector2 Dead(Vector2 v)
+        {
+            float len = v.magnitude;
+            if (len < StickDead) return Vector2.zero;
+            return v / len * Mathf.Min(1f, (len - StickDead) / (1f - StickDead));
+        }
+
+        /// <summary>
+        /// Right stick looks around (gentle pushes turn slowly). R3 steps the camera nearer or further on a tap; held,
+        /// the right stick's up and down zoom smoothly instead of looking. L3 turns running on and off.
+        /// </summary>
+        void PadLook(Gamepad pad, float dt)
+        {
+            if (pad == null) return;
+            var r = Dead(pad.rightStick.ReadValue());
+            bool zoomNow = pad.rightStickButton.isPressed;
+            if (zoomNow && r.y != 0)
+            {
+                camDist = Mathf.Clamp(camDist - r.y * 3f * dt, 0.4f, 5f);   // stick down pulls back, up moves in
+                zoomStickUsed = true;
+                r.y = 0;
+            }
+            if (zoomHeld && !zoomNow)
+            {
+                if (!zoomStickUsed)
+                {
+                    int next = System.Array.FindIndex(ZoomSteps, s => s > camDist + 0.05f);
+                    camDist = next < 0 ? ZoomSteps[0] : ZoomSteps[next];
+                }
+                zoomStickUsed = false;
+            }
+            zoomHeld = zoomNow;
+            if (r.x != 0) { yawTarget += r.x * Mathf.Abs(r.x) * PadLookYaw * dt; yaw = yawTarget; }
+            if (r.y != 0) SetPitch(pitchTarget + r.y * Mathf.Abs(r.y) * PadLookPitch * dt);
+            if (pad.leftStickButton.wasPressedThisFrame) autoRunPad = !autoRunPad;
+        }
+
+        // ------------------------------------------------------------------ walking
+
+        static float HopHeight(float since) =>
+            since <= 0 || since >= JumpAir ? 0f : JumpSpeed * since - 0.5f * JumpGravity * since * since;
+
+        static float TerrainSpeed(Tile t)
+        {
+            switch (t)
+            {
+                case Tile.Swamp: return 0.55f;
+                case Tile.Jungle: return 0.8f;
+                case Tile.Snow: return 0.85f;
+                case Tile.Desert: return 0.92f;
+                default: return 1f;
+            }
+        }
+
+        /// <summary>WASD walks (A/D step sideways) relative to where the camera looks; what's in the way is slid along.</summary>
+        void Movement(Keyboard kb, Gamepad pad, float dt)
+        {
+            float fwd = 0f, side = 0f;
+            if (kb != null)
+            {
+                fwd = (kb.wKey.isPressed || kb.upArrowKey.isPressed || autoRun ? 1f : 0f) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f);
+                side = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+            }
+            else if (autoRun) fwd = 1f;
+            // The left stick walks too, slowly if pushed gently.
+            float analog = 1f;
+            var stick = pad != null ? Dead(pad.leftStick.ReadValue()) : Vector2.zero;
+            if (stick.sqrMagnitude > 0) { fwd = stick.y; side = stick.x; analog = Mathf.Min(1f, stick.magnitude); autoRunPad = autoRunPad && stick.y >= -0.5f; }
+            else if (autoRunPad && fwd == 0 && side == 0) fwd = 1f;
+
+            var f = GameSpace.YawDir(yaw);
+            var right = new Vector2(-f.y, f.x);
+            var wish = f * fwd + right * side;
+            if (wish.sqrMagnitude < 1e-4f) return;
+            float speed = WalkSpeed * analog * TerrainSpeed(map.Get(tileX, tileZ)) * (fwd < 0 ? 0.65f : 1f);
+            var delta = wish.normalized * speed * dt;
+            var target = pos + delta;
+            var np = Slide(pos, delta, b => HitsWall(b, BodyRadius));
+            if ((np - target).sqrMagnitude > 1e-6f) Bumped(delta.normalized);
+            pos = np;
+
+            int tx = Mathf.RoundToInt(np.x), tz = Mathf.RoundToInt(np.y);
+            if (tx != tileX || tz != tileZ) { tileX = tx; tileZ = tz; OnEnterTile(); }
+        }
+
+        /// <summary>True if a round body of radius r at p overlaps a square nobody can walk on.</summary>
+        bool HitsWall(Vector2 p, float r)
+        {
+            int x0 = Mathf.FloorToInt(p.x - r + 0.5f), x1 = Mathf.FloorToInt(p.x + r + 0.5f);
+            int z0 = Mathf.FloorToInt(p.y - r + 0.5f), z1 = Mathf.FloorToInt(p.y + r + 0.5f);
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    if (map.Walkable(x, z)) continue;
+                    float cx = Mathf.Clamp(p.x, x - 0.5f, x + 0.5f), cz = Mathf.Clamp(p.y, z - 0.5f, z + 0.5f);
+                    if ((p.x - cx) * (p.x - cx) + (p.y - cz) * (p.y - cz) < r * r) return true;
+                }
+            return false;
+        }
+
+        /// <summary>Moves p by delta, sliding along anything in the way (x and z tried separately, in small steps).</summary>
+        static Vector2 Slide(Vector2 p, Vector2 delta, System.Func<Vector2, bool> blocked)
+        {
+            int n = Mathf.Max(1, Mathf.CeilToInt(delta.magnitude / 0.15f));
+            var step = delta / n;
+            for (int i = 0; i < n; i++)
+            {
+                var nx = new Vector2(p.x + step.x, p.y);
+                if (!blocked(nx)) p = nx;
+                var nz = new Vector2(p.x, p.y + step.y);
+                if (!blocked(nz)) p = nz;
+            }
+            return p;
+        }
+
+        /// <summary>Walked into something: the water says why you can't.</summary>
+        void Bumped(Vector2 dir)
+        {
+            var probe = pos + dir * (BodyRadius + 0.15f);
+            int x = Mathf.RoundToInt(probe.x), z = Mathf.RoundToInt(probe.y);
+            if (x == tileX && z == tileZ) return;
+            var t = map.Get(x, z);
+            if (Tiles.IsWater(t) && time > waterMsgAt)
+            {
+                waterMsgAt = time + 5f;
+                Say(t == Tile.Ocean ? "The open sea. Only a ship can cross it." : "The water is too deep to wade. Find a bridge.");
+            }
+        }
+
+        void OnEnterTile()
+        {
+            var t = map.Get(tileX, tileZ);
+            if (t != Tile.TownSite && t != Tile.CaveSite && t != Tile.DungeonSite) return;
+            var place = map.Places.Find(p => p.X == tileX && p.Z == tileZ);
+            if (place != null) Say($"{place.Name}. Going inside isn't in the Unity version yet.");
+        }
+
+        // ------------------------------------------------------------------ the third-person camera
+
+        /// <summary>
+        /// The camera floats behind and above your right shoulder, looking where you look, pulled in so the ground and
+        /// the water never come between it and you (Unity coordinates).
+        /// </summary>
+        Vector3 CameraEye(Vector3 centre)
+        {
+            var fwd = Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward;
+            var right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
+            var pivot = centre + right * 0.3f;
+            if (CamSolid(pivot)) pivot = centre;
+            float d = camDist;
+            for (float t = 0.05f; t <= camDist; t += 0.04f)
+            {
+                if (!CamSolid(pivot - fwd * t)) continue;
+                d = Mathf.Max(0f, t - 0.14f);
+                break;
+            }
+            return pivot - fwd * d;
+        }
+
+        bool CamSolid(Vector3 q)
+        {
+            var g = GameSpace.ToGame(q);
+            return q.y < shape.WalkHeight(g.x, g.y) + 0.12f;
+        }
+
+        // ------------------------------------------------------------------ messages
+
+        void Say(string text)
+        {
+            message = text;
+            messageUntil = time + 5f;
+        }
+
+        void Screenshot()
+        {
+            string file = $"OgreFalls-{world.BuiltSeed}-{System.DateTime.Now:yyyyMMdd-HHmmss}.png";
+            ScreenCapture.CaptureScreenshot(file);
+            Say("Saved " + file);
+        }
+
+        GUIStyle style, shadow;
+
+        void OnGUI()
+        {
+            if (map == null) return;
+            if (style == null)
+            {
+                style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(14, Screen.height / 50), alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                style.normal.textColor = Color.white;
+                shadow = new GUIStyle(style);
+                shadow.normal.textColor = new Color(0, 0, 0, 0.7f);
+            }
+            if (!flying && !cursorFree)
+            {
+                var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
+                GUI.color = new Color(1, 1, 1, 0.75f);
+                GUI.DrawTexture(new Rect(c.x - 1, c.y - 1, 3, 3), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
+            float h = style.fontSize * 2.2f;
+            if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
+            if (time < hintUntil && !flying)
+                Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
+                    "WASD walk · mouse look · Space jump · wheel zoom · Tab frees the mouse · F1 free camera");
+        }
+
+        void Label(Rect r, string text)
+        {
+            GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), text, shadow);
+            GUI.Label(r, text, style);
+        }
+    }
+}

@@ -156,6 +156,16 @@ namespace OgreFalls.World
             return Mathf.Clamp(h, MinY + 0.01f, MaxY - 0.01f);
         }
 
+        /// <summary>Where feet stand at a point: the ground, or the planks on a bridge or dock (WorldSites.Deck).</summary>
+        public float WalkHeight(float x, float z)
+        {
+            float h = HeightAt(x, z);
+            var t = Map.Get(Mathf.RoundToInt(x), Mathf.RoundToInt(z));
+            if (t == Tile.Bridge) return Mathf.Max(h, 0.24f);
+            if (t == Tile.Dock) return Mathf.Max(h, 0.18f);
+            return Mathf.Max(h, 0f);
+        }
+
         /// <summary>Ground texture weights at a point, before slope and height (filled into w).</summary>
         public void WeightsAt(float x, float z, float[] w)
         {

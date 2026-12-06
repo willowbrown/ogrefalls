@@ -27,8 +27,17 @@ namespace OgreFalls.World
         public int BuiltSeed { get; private set; }
         public Vector3 StartPosition { get; private set; }
         public float StartYaw { get; private set; }
+        /// <summary>The start point in game coordinates (the home town's tile).</summary>
+        public Vector2 StartTile { get; private set; }
 
-        Transform root;
+        Transform root, models;
+        System.Collections.Generic.List<FoliageChunk> foliage = new System.Collections.Generic.List<FoliageChunk>();
+
+        /// <summary>Leaves out the trees and bushes on these tiles (key z * W + x) and puts back any others.</summary>
+        public void ClearFoliage(System.Collections.Generic.HashSet<int> tiles)
+        {
+            foreach (var c in foliage) if (c != null) c.Hide(tiles);
+        }
 
         void Start()
         {
@@ -58,19 +67,25 @@ namespace OgreFalls.World
 
             root = new GameObject("World").transform;
             root.SetParent(transform, false);
+            // Models are made in game coordinates; this flips them into Unity's (see GameSpace). Unity draws mirrored
+            // transforms correctly. The terrain can't be mirrored, so it samples the shape flipped instead.
+            models = new GameObject("Models").transform;
+            models.SetParent(root, false);
+            models.localScale = new Vector3(1f, 1f, -1f);
 
             SetUpLighting();
             WorldTerrain.Build(Shape, TerrainMaterial(), root);
             BuildWater();
-            WorldFoliage.Build(Shape, worldSeed, FoliageMaterials(), root);
-            WorldSites.Build(Shape, SiteMaterials(), root);
+            foliage = WorldFoliage.Build(Shape, worldSeed, FoliageMaterials(), models);
+            WorldSites.Build(Shape, SiteMaterials(), models);
 
             // The game starts you in your home town; out here that's its tile. Face the middle of the continent.
             var home = Map.Places.Find(p => p.IsHome) ?? (Map.Places.Count > 0 ? Map.Places[0] : null);
             var at = home != null ? new Vector2(home.X, home.Z) : new Vector2(Map.W / 2f, Map.H / 2f);
             var inland = new Vector2(WorldGen.ContinentOf((int)at.x) == 0 ? WorldGen.W * 0.27f : WorldGen.W * 0.73f, Map.H * 0.5f) - at;
-            StartYaw = inland.sqrMagnitude > 0.01f ? Mathf.Atan2(inland.x, inland.y) * Mathf.Rad2Deg : 0f;
-            StartPosition = new Vector3(at.x, Shape.HeightAt(at.x, at.y), at.y);
+            StartYaw = inland.sqrMagnitude > 0.01f ? GameSpace.YawOf(inland) : 0f;
+            StartTile = at;
+            StartPosition = GameSpace.ToUnity(at, Shape.HeightAt(at.x, at.y));
             Debug.Log($"OgreFalls: built world {worldSeed} ({Map.W}x{Map.H} tiles, {Map.Places.Count} places) in {Time.realtimeSinceStartup - t0:0.0}s");
         }
 
@@ -85,7 +100,7 @@ namespace OgreFalls.World
 
         void SetUpLighting()
         {
-            var sun = FindFirstObjectByType<Light>();
+            var sun = FindAnyObjectByType<Light>();
             if (sun == null || sun.type != LightType.Directional)
             {
                 sun = new GameObject("Sun").AddComponent<Light>();
@@ -125,7 +140,7 @@ namespace OgreFalls.World
             // Reflections of the sky for shiny things (wet rock, snow, the ships' paint).
             var probe = new GameObject("Sky Reflection").AddComponent<ReflectionProbe>();
             probe.transform.SetParent(root, false);
-            probe.transform.position = new Vector3(Map.W / 2f, 20f, Map.H / 2f);
+            probe.transform.position = GameSpace.ToUnity(Map.W / 2f, 20f, Map.H / 2f);
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.clearFlags = ReflectionProbeClearFlags.Skybox;
@@ -197,10 +212,10 @@ namespace OgreFalls.World
             mat.SetColor("_SkyHorizon", skyHorizon);
             mat.SetColor("_SkyZenith", skyZenith);
             float calmAt = WorldShape.Margin - 10f;   // waves fade out over the next 8 units, flat by the grid's edge
-            mat.SetVector("_CalmRect", new Vector4(-calmAt, -calmAt, Map.W + calmAt, Map.H + calmAt));
+            mat.SetVector("_CalmRect", new Vector4(-calmAt, -(Map.H + calmAt), Map.W + calmAt, calmAt));   // Unity x and z
 
             var go = new GameObject("Water");
-            go.transform.SetParent(root, false);
+            go.transform.SetParent(models, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = mat;
@@ -218,7 +233,7 @@ namespace OgreFalls.World
             ring.triangles = new[] { 0, 4, 1, 1, 4, 5, 1, 5, 2, 2, 5, 6, 2, 6, 3, 3, 6, 7, 3, 7, 0, 0, 7, 4 };
             ring.RecalculateNormals();
             var sea = new GameObject("Open sea");
-            sea.transform.SetParent(root, false);
+            sea.transform.SetParent(models, false);
             sea.AddComponent<MeshFilter>().sharedMesh = ring;
             var sr = sea.AddComponent<MeshRenderer>();
             sr.sharedMaterial = mat;

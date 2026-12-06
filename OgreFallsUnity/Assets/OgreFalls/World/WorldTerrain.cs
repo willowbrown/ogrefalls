@@ -10,7 +10,8 @@ namespace OgreFalls.World
         public static Terrain Build(WorldShape shape, Material terrainMaterial, Transform parent)
         {
             var map = shape.Map;
-            var origin = new Vector3(-0.5f - WorldShape.Margin, WorldShape.MinY, -0.5f - WorldShape.Margin);
+            // In Unity coordinates (game z is Unity -z, see GameSpace): every sample below turns Unity z back into game z.
+            var origin = new Vector3(-0.5f - WorldShape.Margin, WorldShape.MinY, -(map.H - 0.5f + WorldShape.Margin));
             var size = new Vector3(map.W + 2 * WorldShape.Margin, WorldShape.MaxY - WorldShape.MinY, map.H + 2 * WorldShape.Margin);
 
             var td = new TerrainData { name = "WorldTerrain", heightmapResolution = HeightRes };
@@ -25,7 +26,7 @@ namespace OgreFalls.World
                 for (int ix = 0; ix < HeightRes; ix++)
                 {
                     float x = origin.x + ix / (float)(HeightRes - 1) * size.x;
-                    float z = origin.z + iz / (float)(HeightRes - 1) * size.z;
+                    float z = -(origin.z + iz / (float)(HeightRes - 1) * size.z);
                     heights[iz, ix] = (shape.HeightAt(x, z) - WorldShape.MinY) / size.y;
                 }
             td.SetHeights(0, 0, heights);
@@ -37,7 +38,7 @@ namespace OgreFalls.World
                 for (int ix = 0; ix < SplatRes; ix++)
                 {
                     float u = (ix + 0.5f) / SplatRes, v = (iz + 0.5f) / SplatRes;
-                    float x = origin.x + u * size.x, z = origin.z + v * size.z;
+                    float x = origin.x + u * size.x, z = -(origin.z + v * size.z);
                     shape.WeightsAt(x, z, w);
                     float y = td.GetInterpolatedHeight(u, v) + WorldShape.MinY;
                     float steep = td.GetSteepness(u, v);
@@ -100,7 +101,7 @@ namespace OgreFalls.World
             for (int iz = 0; iz < DetailRes; iz++)
                 for (int ix = 0; ix < DetailRes; ix++)
                 {
-                    float x = origin.x + (ix + 0.5f) / DetailRes * size.x, z = origin.z + (iz + 0.5f) / DetailRes * size.z;
+                    float x = origin.x + (ix + 0.5f) / DetailRes * size.x, z = -(origin.z + (iz + 0.5f) / DetailRes * size.z);
                     int tx = Mathf.RoundToInt(x), tz = Mathf.RoundToInt(z);
                     if (!map.In(tx, tz)) continue;
                     float n = Noise.Fbm(x * 0.3f, z * 0.3f, 777, 3);

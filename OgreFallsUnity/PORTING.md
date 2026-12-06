@@ -19,7 +19,8 @@ and the `.meta` files on first open. Commit those.
 | Folder | What | Engine code? |
 |---|---|---|
 | `Assets/OgreFalls/Core` | Game rules and data: maps, world/town/dungeon generation, enemies, party, shops, gear, saves. Assembly `OgreFalls.Core`. | **No**: `noEngineReferences` is on, so Core can't use `UnityEngine` by mistake. |
-| `Assets/OgreFalls/Editor` | Editor-only tools (project setup). | Editor |
+| `Assets/OgreFalls/World` | The outdoor world on screen, and the player. Assembly `OgreFalls.World`. | Yes |
+| `Assets/OgreFalls/Editor` | Editor-only tools: project setup, screenshots, the play test. | Editor |
 | `Assets/OgreFalls/Characters` | The 34 Quaternius `.glb` models (CC0), imported by glTFast. | Assets |
 
 Core files keep their raylib names and are marked "Ported from" at the top. Changes made for Unity's C# 9 /
@@ -57,11 +58,64 @@ seed (or the `seed` field, if there's no save or `useSaveSeed` is off):
 - `WorldSites`: towns, caves and dungeon towers on their tiles, ships at the ports, bridges, docks and lava.
 - Lighting: sun with soft shadows, sky, fog, and post-processing (ACES tone mapping, bloom, grading, vignette).
 
-`FlyCamera` (not the game's player): WASD and mouse (hold right button), Space/Ctrl up and down, Shift faster, G to walk
-on the ground, Tab for the next town/cave/dungeon, Home back to the start, N for a new world, F12 screenshot.
+**Coordinates.** The raylib game is right-handed (north is -z) and Unity is left-handed, so `GameSpace` maps game
+(x, z) to Unity (x, -z). A game yaw is then the same Unity yaw. Game logic keeps the raylib numbers, and only drawing
+converts. The world's models are made in game coordinates under a `Models` object mirrored in z. The terrain can't be
+mirrored, so it samples the shape flipped instead.
+
+**F1** switches to `FlyCamera`, a free camera:
+- WASD and the mouse (hold the right button) to move and look, Space and Ctrl for up and down, Shift to go faster.
+- G walks on the ground, Tab goes to the next town, cave or dungeon, and Home goes back to the start.
+- N builds a new world, and F12 saves a screenshot.
 
 **OgreFalls › Take World Screenshots** (or `-executeMethod OgreFalls.EditorTools.WorldShots.Run` in batch mode, with
-`-seed N`) saves views of the world to `screenshots/unity/`.
+`-seed N`) saves views of the world to `screenshots/unity/`, including you and the four class models.
+
+## The player (first pass, done)
+
+`Player` is you on the outdoor map. It's ported from `Realtime.cs`, `GameAim.cs`, `GameMouse.cs` and `GamePad.cs`
+with the same numbers:
+- walking at 3.3 per second, slower in swamp, jungle, snow and desert, and slower backwards
+- turning at 150° per second
+- a body radius of 0.27, sliding along anything that can't be walked on
+- a jump 0.39 high
+- the third-person camera over your right shoulder, pulled in so the ground never comes between you and it
+
+**Where you start:** where your save puts you, if the save is for this world. If you're inside a town, cave or dungeon,
+you start on its tile outside. Otherwise you start in your home town. The save is only read, never written.
+
+**Your figure:** your class's model, scaled to 0.84 units tall like the raylib figures, with its idle and walk
+animations blended by speed. The stride is timed by distance, so the feet keep pace with the ground.
+- warrior: king
+- archer: adventurer-woman
+- cleric: woman-green-dress
+- mage: adventurer-man
+
+`CharacterFigure` plays the clips with the Playables API. `SetupProject` puts the player in the scene with the four
+models and their clips.
+
+**Trees:** as in the raylib game, there are no trees on your tile or between you and the camera, so the camera never
+ends up inside a crown. Each tile's trees are a range of triangles in their chunk (`FoliageChunk`), which drops
+them as you move.
+
+**Keyboard and mouse:**
+- WASD or the arrow keys walk. A and D step sideways, and Left and Right turn.
+- The mouse looks, the wheel zooms, and holding both buttons walks forward.
+- Space jumps.
+- Page Up and Page Down look up and down, and Home looks ahead.
+- Tab or Esc frees the pointer (then hold the right button to look). Clicking takes it back.
+- F12 saves a screenshot.
+
+**Controller:** the left stick walks and the right stick looks. L3 turns auto-run on and off. R3 steps the zoom, or
+hold it and push the right stick to zoom smoothly.
+
+**OgreFalls › Play Test** walks the player with a virtual keyboard and checks it. In batch mode, run it with
+`-executeMethod OgreFalls.EditorTools.PlayTest.Run` and no `-quit`, because it exits by itself. It checks the walk
+speed, a 90° turn, the jump height, and a 12-second walk that must never end up on a tile you can't walk on.
+
+Not yet:
+- Walking onto a town, cave or dungeon tile only shows its name, because the inside maps come later.
+- There's no aiming or attacking, no held weapons, no remapping of controller buttons, and no pause menu.
 
 ### Look: still to do
 
@@ -75,8 +129,8 @@ on the ground, Tab for the next town/cave/dungeon, Home back to the start, N for
 
 1. **World on screen:** the first pass is done (above). Still to do: town, building, cave and dungeon maps (`TownGen`,
    `Underground` already make them in Core), and the "look: still to do" list.
-2. **Player:** first-person controller and camera, Input System for keyboard, mouse and gamepad (`GameMouse`,
-   `GamePad`, `GameAim`, `GameWindow`).
+2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
+   Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into
    Core and keep a thin `MonoBehaviour` that drives them each frame. Then `BossBrain`, `Quests`, `Guide`,
    `ShopTalk`, `GameBag`, `GameGoods`, `GameIsles`, `GameCinder`, `GameForge` and `GameGnasher` follow.
