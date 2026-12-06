@@ -146,9 +146,62 @@ namespace OgreFalls.EditorTools
                             if (n.Role == NpcRole.Shopkeeper && n.Shop == BuildingKind.General && storeKey == null) storeKey = key;
                         }
                     }
+                    Goto(80);
+                    return;
+                case 80:   // a quest giver here: a gold !, the task taken, then (its boss slain) a green ? and the reward
+                {
+                    if (t < 0.3f) return;
+                    if (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);
+                    questFlags = new HashSet<string>(player.Me.Flags);
+                    var book = player.Quests;
+                    giver = map.Npcs.Find(n => book.QuestFor(n) != null && book.QuestFor(n).Goal == QuestGoal.Boss);
+                    if (giver == null || !StandBeside(player, map, giver.X, giver.Z)) { Log("no quest giver with a boss to slay in " + map.Name); questTaken = questPaid = true; Goto(82); return; }
+                    quest = book.QuestFor(giver);
+                    player.Me.Flags.RemoveWhere(f => f.Contains(":" + quest.Id) || f == "slain:" + quest.Boss);
+                    char before = book.Mark(giver);
+                    string title = player.TalkToNearest(1.6f);
+                    var d = player.OpenDialog;
+                    bool offered = d != null && d.Options.Count > 0 && d.Options[0].Label == "I'll do it";
+                    Log($"{giver.Name} ({before}): \"{title}\" {(d != null ? d.Lines[0] : "no dialog")}");
+                    if (offered) player.ChooseOption(0);
+                    questTaken = before == '!' && offered && player.Me.Flags.Contains("quest:" + quest.Id) && book.Mark(giver) == ' ';
+                    Shot("play-5b-quest");
+                    Goto(81);
+                    return;
+                }
+                case 81:
+                {
+                    if (t < 0.3f) return;
+                    var book = player.Quests;
+                    player.Me.Flags.Add("slain:" + quest.Boss);
+                    char ready = book.Mark(giver);
+                    int gold = player.Me.Gold;
+                    player.TalkToNearest(1.6f);
+                    var d = player.OpenDialog;
+                    questPaid = ready == '?' && player.Me.Gold == gold + quest.Gold && player.Me.Flags.Contains("questdone:" + quest.Id);
+                    Log($"{quest.Title}, its boss slain ({ready}): {(d != null ? string.Join(" ", d.Lines) : "no dialog")}; gold {gold} -> {player.Me.Gold}");
+                    if (d != null) player.ChooseOption(0);
+                    Goto(82);
+                    return;
+                }
+                case 82:   // Ogre Falls stays sealed while a task in the old lands is undone; then a task to count kills for, in the Old Keep
+                {
+                    if (t < 0.3f) return;
+                    var falls = world.Map.Places.Find(p => p.IsFinal);
+                    player.Me.Flags.Remove("slain:ogreking");
+                    player.Me.Flags.Remove("questdone:w_wilds");
+                    player.Enter(falls);
+                    var d = player.OpenDialog;
+                    fallsShut = d != null && d.Title == falls.Name && d.Lines.Count > 1 && d.Lines[1].Contains("undone");
+                    Log($"{falls.Name} with a task undone: {(d != null ? d.Lines[1] : "it OPENED")}");
+                    if (d != null) player.ChooseOption(0);
+                    player.Me.Flags.Clear(); player.Me.Flags.UnionWith(questFlags);
+                    player.Me.Flags.RemoveWhere(f => f.Contains(":w_undead"));
+                    player.Me.Flags.Add("quest:w_undead");   // fresh: eight skeletons or zombies in the Old Keep
                     if (innKey == null || !player.TravelTo(innKey)) { Finish("no inn in " + map.Name, 3); return; }
                     Goto(50);
                     return;
+                }
                 case 50:
                 case 52:   // inside the inn, then the store: stand beside the keeper
                     if (t < 1f) return;
@@ -341,6 +394,16 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 41:   // a second creature, a few squares off and in sight: held still (as a frost scroll would), to be shot at
+                {
+                    // First, the task taken in town: eight skeletons or zombies slain here count (a spider doesn't).
+                    var book = player.Quests;
+                    book.Killed(Bestiary.Make(Bestiary.Defs["spider"], 0, 0, 0));
+                    for (int i = 0; i < 8; i++) book.Killed(Bestiary.Make(Bestiary.Defs[i % 2 == 0 ? "skeleton" : "zombie"], 0, 0, 0));
+                    var sheet = book.Sheet();
+                    string line = sheet.Lines.Find(l => l.Contains("Restless Bones"));
+                    questCounted = line != null && line.Contains("done!");
+                    Log($"in {map.Name}, after a spider and 8 skeletons and zombies: {line ?? "no Restless Bones task"}");
+                }
                     foe = null;
                     foreach (var e in map.Enemies)
                     {
@@ -547,7 +610,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 74:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && outOk && ferried && sailed && forgeShut && rowed && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -568,6 +631,10 @@ namespace OgreFalls.EditorTools
         static Enemy boss;
         static int enemiesBefore;
         static bool bossDone, bossPhases, bossReward;
+        static HashSet<string> questFlags;
+        static Npc giver;
+        static SideQuest quest;
+        static bool questTaken, questPaid, questCounted, fallsShut;
         static bool outOk, ferried, sailed, forgeShut, rowed;
         static int seaGold;
         static Landing rowTo;

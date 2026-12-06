@@ -58,8 +58,10 @@ namespace OgreFalls.World
         readonly DialogBox box = new DialogBox();
         Trade trade;
         Voyages sea;
+        Questbook quests;
         /// <summary>The menu on screen (the inn, a shop, the bag), or null.</summary>
         internal Dialog OpenDialog => box.Open;
+        internal Questbook Quests => quests;
         internal void ChooseOption(int i) => box.Choose(i);
 
         public Vector2 GamePosition => pos;
@@ -101,6 +103,8 @@ namespace OgreFalls.World
             world.Maps.LiveFlags = Me.Flags;
             trade = new Trade(Me, () => map, Say, box.Show, SaveGame);
             sea = new Voyages(Me, world.Map, Say, box.Show, Land);
+            quests = new Questbook(Me, world.Map, () => map, Say, box.Show) { YouX = () => tileX };
+            trade.Quests = quests;
             box.Close();
             slainAt = -10f;
 
@@ -151,6 +155,7 @@ namespace OgreFalls.World
             life = new Inhabitants(world, m, shape, Say);
             life.Me = Me;
             life.Slain = Slain;
+            life.Killed = quests.Killed;
             life.ShowDialog = box.Show;
             life.SaveNow = SaveGame;
             Say(m.Key == "world" ? "" : m.Name + ".");
@@ -201,6 +206,7 @@ namespace OgreFalls.World
         void EnterPlace(Place p)
         {
             if (sea.Sealed(p)) return;   // Mount Kharun, until you hold the Ember Keys
+            if (quests.FallsSealed(p)) return;   // Ogre Falls, until every task in the old lands is done
             if (p.Kind == PlaceKind.Town)
             {
                 var town = world.Maps.Get(p.Key);
@@ -217,7 +223,10 @@ namespace OgreFalls.World
         /// <summary>For tests: as if you'd walked onto a place's square.</summary>
         internal void Enter(Place p) => EnterPlace(p);
 
-        bool Business(Npc who) => trade.Talk(who) || sea.Talk(who);
+        bool Business(Npc who) => trade.Talk(who) || sea.Talk(who) || quests.Talk(who);
+
+        /// <summary>Just talk: townsfolk tell you the way ahead (Guide.cs) between their own gossip.</summary>
+        string Chat(Npc who) => who.Role == NpcRole.Villager && who.Town != null ? $"{who.Name}: \"{quests.VillagerLine(who)}\"" : Inhabitants.Talk(who, map);
 
         /// <summary>Ashore on the world map after a voyage (Voyages): the screen fades, and you're told how it went.</summary>
         void Land(int x, int z, int dir, string told)
@@ -279,7 +288,7 @@ namespace OgreFalls.World
         void UseInFront()
         {
             var who = life?.PersonNear(pos, 1.6f);
-            if (who != null) { if (!Business(who)) Say(Inhabitants.Talk(who, map)); return; }
+            if (who != null) { if (!Business(who)) Say(Chat(who)); return; }
             var f = GameSpace.YawDir(yaw);
             for (float d = 0.5f; d <= 1.2f; d += 0.1f)
             {
@@ -298,7 +307,7 @@ namespace OgreFalls.World
             var who = life?.PersonNear(pos, reach);
             if (who == null) return null;
             if (Business(who)) return box.Open?.Title;   // the innkeeper, a shopkeeper, the ferryman: their menu opens
-            string s = Inhabitants.Talk(who, map);
+            string s = Chat(who);
             Say(s);
             return s;
         }
@@ -389,6 +398,7 @@ namespace OgreFalls.World
                     if (drink) Drink();
                     bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
                     if (bag) trade.Bag();
+                    if (kb != null && kb.iKey.wasPressedThisFrame) box.Show(quests.Sheet());
                     if (kb != null)
                     {
                         if (kb.zKey.wasPressedThisFrame) Shoot("arrow");
@@ -860,7 +870,7 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I tasks · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
             box.Draw(style.fontSize);
             if (fade > 0f)
             {
@@ -871,6 +881,7 @@ namespace OgreFalls.World
         }
 
 
+        GUIStyle markStyle;
         GUIStyle hudStyle, floatStyle;
 
         /// <summary>Your health bar and what you carry, top left; numbers floating up from blows; red when you're hit.</summary>
@@ -905,6 +916,22 @@ namespace OgreFalls.World
                     GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), text, floatStyle);
                     floatStyle.normal.textColor = new Color(colour.r, colour.g, colour.b, 1f - age / 1.2f);
                     GUI.Label(r, text, floatStyle);
+                }
+                // A gold ! over anyone with a task for you, a green ? over anyone waiting to pay you.
+                foreach (var (who, head) in life.Heads())
+                {
+                    char mark = quests.Mark(who);
+                    if (mark == ' ') continue;
+                    var sp = cam.WorldToScreenPoint(head);
+                    if (sp.z <= 0f || sp.z > 16f) continue;
+                    int size = Mathf.RoundToInt(Mathf.Clamp(260f / Mathf.Max(sp.z, 0.5f), 28f, 64f) * s / 18f);
+                    markStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold };
+                    markStyle.fontSize = Mathf.Max(12, size);
+                    var r = new Rect(sp.x - size, Screen.height - sp.y - size * 1.6f, size * 2f, size * 1.6f);
+                    markStyle.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
+                    GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), mark.ToString(), markStyle);
+                    markStyle.normal.textColor = mark == '?' ? new Color(0.55f, 0.9f, 0.47f) : new Color(1f, 0.82f, 0.3f);
+                    GUI.Label(r, mark.ToString(), markStyle);
                 }
                 float hurt = life.Time - life.YouHurtAt;
                 if (hurt < 0.35f || IsDead)

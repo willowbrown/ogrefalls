@@ -186,7 +186,7 @@ something in the dungeon (it must be picked up), and stands in a creature's sigh
 square closer).
 
 Not yet:
-- No hiring, quests or the guide; talking to recruits and quest givers only shows a line.
+- No hiring; talking to recruits only shows a line.
 - Traps, Old Gnasher diving, and the party following you.
 
 ## Fighting (first pass, done)
@@ -214,7 +214,7 @@ blows took health off you. The health bar and floating numbers are drawn with `O
 capture, so they've only been checked by reading the code.
 
 Not yet:
-- Companions and quests counting kills.
+- Companions.
 - Sounds for swings, hits and deaths, and enemies flinching or dying with an animation (they vanish).
 
 ## Saving, the bag and shops (first pass, done)
@@ -333,8 +333,7 @@ fades, and you step ashore on the world map facing the dock you came in by.
   Gullhaven too.
 - **The boatmen** of the Isles row you between the islands. The fare is 15 gold, plus 5 for each companion.
 - **The Titan's Forge** (any cave or dungeon on Mount Kharun) stays shut until you hold the three Ember Keys and have
-  done 6 of the Isles' 8 tasks. A box says which is missing. Tasks are counted from your save's `questdone:` flags,
-  because quests aren't ported yet.
+  done 6 of the Isles' 8 tasks. A box says which is missing. Paid tasks are counted from your `questdone:` flags.
 - **Play test:** steps 70–73 run after you climb out of the dungeon:
   - The western ferryman refuses without the seal, then sails with it.
   - The captain takes you to the Isles with the chart.
@@ -345,8 +344,41 @@ fades, and you step ashore on the world map facing the dock you came in by.
 
 Not yet:
 - No ship on the water during the crossing. You fade out and land, as in the raylib game.
-- Ogre Falls itself is still open before every old-land task is done (`SealedFalls` waits for quests).
-- Taking the Isles' tasks, so for a new character the Forge only opens through flags in an old save.
+
+## Quests and the guide (first pass, done)
+
+`Core/SideQuests.cs` holds the 18 side quests exactly as in the raylib game. `World/Questbook.cs` ports `Quests.cs`,
+`Guide.cs` and `GameIsles.IslesGoal`. Progress lives in your flags, as before, so a raylib save carries over:
+`quest:ID` taken, `qby:ID=name` who asked, `qk:ID=N` creatures slain, `questdone:ID` paid, and `told:placeN` marked.
+
+- **Who gives what:** in each town, the first villager in the street gives that town's first task, the second its
+  second. A gold **!** floats over anyone with a task for you and a green **?** over anyone waiting to pay you.
+  Talking opens the task box with three choices: "I'll do it", "Not now" and "Any news?".
+- **Counting:** every kill counts for each task it fits:
+  - creatures out in the wilds of the task's land;
+  - creatures in the task's cave or dungeon;
+  - only the named kinds, where a task names any;
+  - bosses never count.
+
+  Boss tasks are done when the boss is slain, and letters are paid by the innkeeper at the port. Tasks pay gold and
+  experience.
+- **I** opens your tasks: your next step in the story, and how far along each task you've taken is.
+- **The guide:** each townsperson's first remark is your next step: the Old Keep for the seal, the tasks, the ferry,
+  Ogre Falls, and then on the Isles each Ember Key and the Forge. It says which way the place lies and how far, and
+  which road to take. They pass on their own gossip in between.
+- **Ogre Falls** stays sealed until every task in the old lands is paid, unless the Ogre King is already dead. The
+  last payment tells you where he hides.
+- **Play test:**
+  - Steps 80–82, in Saltmere: Ivo shows a **!**. You take his Spider Queen task, and once she's slain he shows a
+    **?** and pays 180 gold. Ogre Falls stays shut with one task undone.
+  - Step 41, in the Old Keep: a spider and 8 skeletons and zombies finish "Restless Bones" (the spider doesn't count).
+
+Not yet:
+- No map (M) yet, so "marked on your map" places are remembered but not shown.
+- The ! and ? are drawn with OnGUI, which the test pictures don't capture. They've been checked only through
+  `Questbook.Mark`.
+- Carrying a letter and handing it to a port's innkeeper is ported but not tested.
+- No sounds for taking or finishing a task.
 
 ### Look: still to do
 
@@ -363,7 +395,7 @@ Not yet:
 2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
    Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into
-   Core and keep a thin `MonoBehaviour` that drives them each frame. Then `Quests`, `Guide`,
+   Core and keep a thin `MonoBehaviour` that drives them each frame. Then
    `ShopTalk`, `GameBag`, `GameGoods`, `GameIsles`, `GameCinder`, `GameForge` and `GameGnasher` follow.
 4. **Characters:** the `.glb` models are in (`CharacterFigure`, `CharacterLooks`). Still to do: `Voxel` (the classic
    figures), and fighting moves beyond the one attack clip.

@@ -16,6 +16,8 @@ namespace OgreFalls.World
         readonly Action<string> say;
         readonly Action<Dialog> show;
         readonly Func<bool> save;
+        /// <summary>Set by the player: innkeepers at ports take the letters you carry.</summary>
+        public Questbook Quests;
 
         /// <param name="save">Writes your save where you stand; false if the file couldn't be written.</param>
         public Trade(Fighter me, Func<GameMap> map, Action<string> say, Action<Dialog> show, Func<bool> save)
@@ -47,6 +49,7 @@ namespace OgreFalls.World
 
         void Inn(Npc npc)
         {
+            if (Quests != null && Quests.DeliverLetter(() => Inn(npc))) return;
             int price = RoomPrice(npc);
             show(new Dialog
             {

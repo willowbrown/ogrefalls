@@ -366,6 +366,17 @@ namespace OgreFalls.World
         }
 
         /// <summary>What someone says when you talk to them (shops, the inn and hiring aren't in the Unity version yet).</summary>
+        /// <summary>Everyone in the street, and the point just over their head (Unity space).</summary>
+        public IEnumerable<(Npc who, Vector3 head)> Heads()
+        {
+            float nt = Ease(npcAnim);
+            foreach (var p in people)
+            {
+                var at = Vector2.Lerp(V(p.N.From), V(p.N.To), nt);
+                yield return (p.N, GameSpace.ToUnity(at, shape.WalkHeight(at.x, at.y) + 1.35f));
+            }
+        }
+
         public static string Talk(Npc n, GameMap map)
         {
             string line;
@@ -391,6 +402,8 @@ namespace OgreFalls.World
         public Fighter Me;
         /// <summary>Called when you fall, with what killed you.</summary>
         public System.Action<string> Slain;
+        /// <summary>Called whenever a creature dies (for the quests).</summary>
+        public System.Action<Enemy> Killed;
         /// <summary>Numbers and words floating up from where a blow landed (Unity position, text, colour, when).</summary>
         public readonly List<(Vector3 at, string text, Color colour, float born)> Floats = new List<(Vector3, string, Color, float)>();
         public float Time => time;
@@ -478,6 +491,7 @@ namespace OgreFalls.World
             }
             say(level != null ? told + " " + level : told);
             if (e.Def.Key == "firecrystal") BossReward(e);   // its own news, after the kill's
+            Killed?.Invoke(e);
         }
 
         /// <summary>A creature's blow at you (GamePlay.EnemyAttack): it misses one time in ten.</summary>
