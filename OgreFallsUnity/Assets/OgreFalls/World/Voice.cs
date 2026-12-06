@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using UnityEngine;
@@ -206,8 +207,11 @@ while ($true) {
         {
             if (ps == null || ps.HasExited)
             {
-                string cmd = Convert.ToBase64String(Encoding.Unicode.GetBytes(PsScript));
-                ps = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + cmd)
+                // The script goes in plain and readable on one line (no encoded command, no change to the execution policy):
+                // virus checkers rightly distrust a program that hands PowerShell hidden, encoded scripts.
+                string oneLine = string.Join("; ", PsScript.Split(new[] { (char)13, (char)10 }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(l => l.Trim()).Where(l => l.Length > 0)).Replace("{; ", "{ ").Replace("; }", " }");
+                ps = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command \"" + oneLine + "\"")
                 {
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
                 });
