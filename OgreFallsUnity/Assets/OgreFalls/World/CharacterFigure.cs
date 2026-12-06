@@ -25,18 +25,20 @@ namespace OgreFalls.World
         readonly float height;
         PlayableGraph graph;
         AnimationMixerPlayable mixer;
-        AnimationClipPlayable idle, walk;
-        readonly float idleLength, walkLength;
+        AnimationClipPlayable idle, walk, attack;
+        readonly float idleLength, walkLength, attackLength;
         float phase, amp, idleTime;
         bool visible = true;
+        readonly GameObject inst;
 
-        public CharacterFigure(CharacterModel model, float height, (string mat, Color32 col)[] wear)
+        /// <param name="isLong">A beast longer than tall: sized so its height or 0.55 of its length is the height asked for.</param>
+        public CharacterFigure(CharacterModel model, float height, (string mat, Color32 col)[] wear, Color32? tint = null, bool isLong = false)
         {
             this.height = height;
             Root = new GameObject(model.key);
-            var inst = Object.Instantiate(model.prefab, Root.transform, false);
+            inst = Object.Instantiate(model.prefab, Root.transform, false);
             inst.name = "Model";
-            Recolour(inst, wear);
+            Recolour(inst, wear, tint);
 
             var animator = inst.GetComponentInChildren<Animator>(true);
             if (animator == null) animator = inst.AddComponent<Animator>();
@@ -46,11 +48,13 @@ namespace OgreFalls.World
 
             var idleClip = FindClip(model.clips, "Idle", "Walk");
             var walkClip = FindClip(model.clips, "Walk", "Run");
+            var attackClip = FindClip(model.clips, "SwordSlash", "Sword_Slash", "Weapon", "Attack", "Dagger_Attack", "Punch", "Headbutt");
             if (idleClip != null) idleClip.SampleAnimation(animator.gameObject, 0f);
 
             // Stand it the right height with its feet on the ground, measured in its idle pose.
             var b = Measure(inst);
-            float s = b.size.y > 1e-4f ? height / b.size.y : 1f;
+            float tall = isLong ? Mathf.Max(b.size.y, Mathf.Max(b.size.x, b.size.z) * 0.55f) : b.size.y;
+            float s = tall > 1e-4f ? height / tall : 1f;
             inst.transform.localScale *= s;
             inst.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s, -b.center.z * s);
             renderers = inst.GetComponentsInChildren<Renderer>(true);
@@ -61,17 +65,80 @@ namespace OgreFalls.World
             graph = PlayableGraph.Create("Figure " + model.key);
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             var output = AnimationPlayableOutput.Create(graph, "Pose", animator);
-            mixer = AnimationMixerPlayable.Create(graph, 2);
+            mixer = AnimationMixerPlayable.Create(graph, 3);
             output.SetSourcePlayable(mixer);
             idle = AnimationClipPlayable.Create(graph, idleClip != null ? idleClip : walkClip);
             walk = AnimationClipPlayable.Create(graph, walkClip != null ? walkClip : idleClip);
+            attack = AnimationClipPlayable.Create(graph, attackClip != null ? attackClip : idle.GetAnimationClip());
             idleLength = Mathf.Max(idle.GetAnimationClip().length, 1e-3f);
             walkLength = Mathf.Max(walk.GetAnimationClip().length, 1e-3f);
+            attackLength = attackClip != null ? Mathf.Min(attackClip.length, 0.9f) : 0f;
             graph.Connect(idle, 0, mixer, 0);
             graph.Connect(walk, 0, mixer, 1);
+            graph.Connect(attack, 0, mixer, 2);
             mixer.SetInputWeight(0, 1f);
             mixer.SetInputWeight(1, 0f);
+            mixer.SetInputWeight(2, 0f);
             graph.Play();
+        }
+
+        /// <summary>
+        /// Puts something in the figure's hand, as the raylib game does: its length a share of the figure's height,
+        /// held at its grip point, turned in the hand bone's frame.
+        /// </summary>
+        public void Hold(CharacterModel item, HeldItem held)
+        {
+            if (item == null || item.prefab == null || held == null) return;
+            var bone = FindBone(inst.transform, held.Bone);
+            if (bone == null) return;
+            var holder = new GameObject("Held " + item.key).transform;
+            holder.SetParent(bone, false);
+            var ls = bone.lossyScale;
+            holder.localScale = new Vector3(1f / Mathf.Max(Mathf.Abs(ls.x), 1e-5f), 1f / Mathf.Max(Mathf.Abs(ls.y), 1e-5f), 1f / Mathf.Max(Mathf.Abs(ls.z), 1e-5f));
+            holder.localRotation = Quaternion.Euler(held.Turn);
+            var thing = Object.Instantiate(item.prefab, holder, false);
+            thing.name = item.key;
+            var b = Measure(thing);
+            float len = Mathf.Max(b.size.y, 1e-3f);
+            float k = held.Length * height / len;
+            thing.transform.localScale = thing.transform.localScale * k;
+            thing.transform.localPosition = new Vector3(-b.center.x, -(b.min.y + held.Grip * len), -b.center.z) * k;
+            heldRenderers = thing.GetComponentsInChildren<Renderer>(true);
+        }
+
+        Renderer[] heldRenderers;
+
+        static Transform FindBone(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                var f = FindBone(t.GetChild(i), name);
+                if (f != null) return f;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Poses the figure for this frame: dist is how far it moved since the last frame (game units); attackAge is
+        /// seconds since it last struck (its attack plays for a moment), or negative.
+        /// </summary>
+        public void Animate(float dist, float dt, float attackAge)
+        {
+            Animate(dist, dt);
+            if (!graph.IsValid() || attackLength <= 0f) return;
+            float w = 0f;
+            if (attackAge >= 0f && attackAge < attackLength)
+            {
+                float k = attackAge / attackLength;
+                w = Mathf.Min(1f, Mathf.Min(k, 1f - k) * 6f);
+                attack.SetTime(k * attack.GetAnimationClip().length * 0.999f);
+            }
+            float rest = 1f - w;
+            mixer.SetInputWeight(0, mixer.GetInputWeight(0) * rest);
+            mixer.SetInputWeight(1, mixer.GetInputWeight(1) * rest);
+            mixer.SetInputWeight(2, w);
+            graph.Evaluate(0f);
         }
 
         /// <summary>Poses the figure for this frame: dist is how far it moved since the last frame (game units).</summary>
@@ -101,6 +168,7 @@ namespace OgreFalls.World
             if (on == visible) return;
             visible = on;
             foreach (var r in renderers) r.enabled = on;
+            if (heldRenderers != null) foreach (var r in heldRenderers) r.enabled = on;
         }
 
         public void Destroy()
@@ -127,20 +195,30 @@ namespace OgreFalls.World
             return null;
         }
 
-        static void Recolour(GameObject inst, (string mat, Color32 col)[] wear)
+        /// <summary>Named materials take new colours (case doesn't matter, as in raylib); a tint multiplies every colour.</summary>
+        static void Recolour(GameObject inst, (string mat, Color32 col)[] wear, Color32? tint)
         {
-            if (wear == null || wear.Length == 0) return;
+            if ((wear == null || wear.Length == 0) && tint == null) return;
             foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
-                    foreach (var (mat, col) in wear)
-                        if (mats[i] != null && mats[i].name == mat)
-                        {
-                            var m = mats[i] = new Material(mats[i]) { name = mat };   // a copy, so the imported model is untouched
-                            if (m.HasProperty("baseColorFactor")) m.SetColor("baseColorFactor", col);
-                            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
-                        }
+                {
+                    if (mats[i] == null) continue;
+                    string name = mats[i].name;
+                    Color? col = null;
+                    if (wear != null)
+                        foreach (var (mat, c) in wear)
+                            if (string.Equals(name, mat, System.StringComparison.OrdinalIgnoreCase)) col = (Color)c;
+                    if (col == null && tint == null) continue;
+                    var m = mats[i] = new Material(mats[i]) { name = name };   // a copy, so the imported model is untouched
+                    string prop = m.HasProperty("baseColorFactor") ? "baseColorFactor" : m.HasProperty("_BaseColor") ? "_BaseColor" : null;
+                    if (prop == null) continue;
+                    var baseCol = col ?? m.GetColor(prop);
+                    if (tint is Color32 t) baseCol *= (Color)t;
+                    baseCol.a = 1f;
+                    m.SetColor(prop, baseCol);
+                }
                 r.sharedMaterials = mats;
             }
         }

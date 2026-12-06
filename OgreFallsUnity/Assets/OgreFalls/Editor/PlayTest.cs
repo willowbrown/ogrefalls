@@ -107,8 +107,33 @@ namespace OgreFalls.EditorTools
                     Log($"long walk 12 s: from {mark} to {pos} on {map.Get(Mathf.RoundToInt(pos.x), Mathf.RoundToInt(pos.y))}; frames standing on an unwalkable tile: {offTiles}");
                     Shot("play-4-end");
                     Next(Keys());
+                    var town = world.Map.Places.Find(p => p.Kind == PlaceKind.Town);
+                    if (town == null || !player.TravelTo(town.Key)) { Finish("no town to go into", 3); return; }
+                    Goto(20);
+                    return;
+                case 20:   // in a town: stand beside someone and talk to them
+                    if (t < 1f) return;
+                    talkedTo = null;
+                    foreach (var n in map.Npcs)
+                    {
+                        for (int k = 0; k < 4 && talkedTo == null; k++)
+                            if (map.Walkable(n.X + Dirs.DX[k], n.Z + Dirs.DZ[k]))
+                            {
+                                player.StandAt(n.X + Dirs.DX[k], n.Z + Dirs.DZ[k], (k + 2) % 4);
+                                talkedTo = n.Name;
+                            }
+                        if (talkedTo != null) break;
+                    }
+                    Next(Keys());
+                    return;
+                case 21:
+                    if (t < 0.3f) return;
+                    said = player.TalkToNearest(2.5f);
+                    Log($"in {map.Name}, beside {talkedTo ?? "nobody"} ({map.Npcs.Count} people here): talking gives {said ?? "nothing"}");
+                    Shot("play-5a-talk");
                     var dungeon = world.Map.Places.Find(p => p.Kind == PlaceKind.Dungeon);
                     if (dungeon == null || !player.TravelTo(dungeon.Key + "/L1")) { Finish("no dungeon to go into", 3); return; }
+                    Goto(6);
                     return;
                 case 6:   // in the dungeon, at the foot of the ladder
                     if (t < 1f) return;
@@ -145,6 +170,63 @@ namespace OgreFalls.EditorTools
                 case 9:
                     if (t < 0.6f) return;
                     Shot("play-6-door");
+                    // Stand beside something lying on the floor, facing it, and walk onto it: it's picked up.
+                    item = null;
+                    foreach (var it in map.Items)
+                    {
+                        for (int k = 0; k < 4 && item == null; k++)
+                            if (map.Walkable(it.X + Dirs.DX[k], it.Z + Dirs.DZ[k]) && map.Get(it.X + Dirs.DX[k], it.Z + Dirs.DZ[k]) is not (Tile.StairsUp or Tile.StairsDown))
+                            {
+                                player.StandAt(it.X + Dirs.DX[k], it.Z + Dirs.DZ[k], (k + 2) % 4);
+                                item = it;
+                            }
+                        if (item != null) break;
+                    }
+                    Goto(30);
+                    return;
+                case 30:
+                    if (t < 0.5f) return;
+                    Next(Keys(UnityEngine.InputSystem.Key.W));
+                    return;
+                case 31:
+                    if (t < 0.8f) return;
+                    Next(Keys());
+                    return;
+                case 32:
+                    if (t < 0.3f) return;
+                    picked = item == null || !map.Items.Contains(item);
+                    Log(item == null ? "nothing lying on this level" : $"walked onto the {item.Kind} at ({item.X}, {item.Z}): {(picked ? "picked up" : "still there")}; standing at {pos}");
+                    // Stand a few squares from a creature that moves, in its sight, and wait: it should come for you.
+                    foe = null;
+                    foreach (var e in map.Enemies)
+                    {
+                        if (e.Has(Trait.Still)) continue;
+                        for (int dx = -5; dx <= 5 && foe == null; dx++)
+                            for (int dz = -5; dz <= 5 && foe == null; dz++)
+                            {
+                                int x = e.X + dx, z = e.Z + dz;
+                                float d = Mathf.Sqrt(dx * dx + dz * dz);
+                                if (d < 3.5f || d > 5.5f || !map.Walkable(x, z) || map.Get(x, z) is Tile.StairsUp or Tile.StairsDown) continue;
+                                if (!map.LineOfSight(x, z, e.X, e.Z)) continue;
+                                int face = Mathf.Abs(dx) > Mathf.Abs(dz) ? (dx > 0 ? DirTo(-1, 0) : DirTo(1, 0)) : (dz > 0 ? DirTo(0, -1) : DirTo(0, 1));
+                                player.StandAt(x, z, face);
+                                foe = e;
+                                foeStart = d;
+                            }
+                        if (foe != null) break;
+                    }
+                    Next(Keys());
+                    return;
+                case 33:
+                    if (t < 3f) return;
+                    if (foe != null)
+                    {
+                        float d = Vector2.Distance(pos, new Vector2(foe.To.X, foe.To.Y));
+                        approached = foe.Awake && d < foeStart - 1f;
+                        Log($"stood {foeStart:0.0} from a {foe.Def.Key}: 3 s later it is {(foe.Awake ? "awake" : "asleep")} and {d:0.0} away");
+                    }
+                    else { approached = true; Log("no creature that moves on this level"); }
+                    Shot("play-6b-foe");
                     // Stand beside the ladder, facing it, and walk onto it: back out to the world.
                     for (int k = 0; k < 4; k++)
                         if (map.Walkable(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k]))
@@ -152,7 +234,7 @@ namespace OgreFalls.EditorTools
                             player.StandAt(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k], (k + 2) % 4);
                             break;
                         }
-                    Next(Keys());
+                    Goto(10);
                     return;
                 case 10:
                     if (t < 0.5f) return;
@@ -167,13 +249,29 @@ namespace OgreFalls.EditorTools
                     bool out_ = player.MapKey == "world";
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
-                    Finish("done", offTiles == 0 && doorOpened && out_ ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
-        static bool doorOpened;
+        static bool doorOpened, picked, approached;
+        static string talkedTo, said;
+        static Item item;
+        static Enemy foe;
+        static float foeStart;
+
+        static int DirTo(int dx, int dz)
+        {
+            for (int k = 0; k < 4; k++) if (Dirs.DX[k] == dx && Dirs.DZ[k] == dz) return k;
+            return 0;
+        }
+
+        static void Goto(int s)
+        {
+            step = s;
+            stepStart = Time.time;
+        }
 
         static KeyboardState Keys(params Key[] keys) => new KeyboardState(keys);
 

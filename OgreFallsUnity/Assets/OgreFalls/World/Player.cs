@@ -34,6 +34,7 @@ namespace OgreFalls.World
         GameMap map;
         MapShape shape;
         int builtSeen = -1;
+        Inhabitants life;              // the people, things and creatures of the map you are on
         System.Action travel;           // a trip to another map, made while the screen is black
         float fade;                     // 0 clear .. 1 black
         bool fadingOut;
@@ -67,7 +68,7 @@ namespace OgreFalls.World
 
         void OnDisable() => SetCursor(false);
 
-        void OnDestroy() => figure?.Destroy();
+        void OnDestroy() { figure?.Destroy(); life?.Destroy(); }
 
         // ------------------------------------------------------------------ arriving
 
@@ -126,6 +127,8 @@ namespace OgreFalls.World
             footY = shape.WalkHeight(pos.x, pos.y);
             jumpAt = -10f;
             if (m.Style != MapStyle.Outdoor) camDist = Mathf.Min(camDist, 1.4f);
+            life?.Destroy();
+            life = new Inhabitants(world, m, shape, Say);
             Say(m.Key == "world" ? "" : m.Name + ".");
         }
 
@@ -234,6 +237,33 @@ namespace OgreFalls.World
             Go(() => Arrive(down, new Vector2(down.UpX, down.UpZ), GameMaps.OpenDir(down, down.UpX, down.UpZ)));
         }
 
+        /// <summary>E: talk to the person nearest in front of you, or use the door or wall you face (Realtime.UseInFront).</summary>
+        void UseInFront()
+        {
+            var who = life?.PersonNear(pos, 1.6f);
+            if (who != null) { Say(Inhabitants.Talk(who, map)); return; }
+            var f = GameSpace.YawDir(yaw);
+            for (float d = 0.5f; d <= 1.2f; d += 0.1f)
+            {
+                var at = pos + f * d;
+                int x = Mathf.RoundToInt(at.x), z = Mathf.RoundToInt(at.y);
+                if (x == tileX && z == tileZ) continue;
+                if (Use(x, z)) return;
+                if (!map.Walkable(x, z)) break;
+            }
+            Say("Nothing to do here.");
+        }
+
+        /// <summary>For tests: talks to whoever is nearest within reach; returns what they said, or null.</summary>
+        public string TalkToNearest(float reach)
+        {
+            var who = life?.PersonNear(pos, reach);
+            if (who == null) return null;
+            string s = Inhabitants.Talk(who, map);
+            Say(s);
+            return s;
+        }
+
         /// <summary>Doing something to the square in front: doors open, secret walls give way, house doors lead in.</summary>
         bool Use(int x, int z)
         {
@@ -307,12 +337,7 @@ namespace OgreFalls.World
                 if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
                 Movement(kb, pad, dt);
                 bool use = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
-                if (use && !Travelling)
-                {
-                    var ahead = pos + GameSpace.YawDir(yaw) * 0.8f;
-                    int ux = Mathf.RoundToInt(ahead.x), uz = Mathf.RoundToInt(ahead.y);
-                    if ((ux != tileX || uz != tileZ) && !Use(ux, uz)) Say("Nothing to do here.");
-                }
+                if (use && !Travelling) UseInFront();
             }
 
             yaw += (yawTarget - yaw) * Mathf.Min(1f, dt * 12f);
@@ -325,6 +350,7 @@ namespace OgreFalls.World
 
             figure.Root.transform.SetPositionAndRotation(GameSpace.ToUnity(pos, footY + jumpY), Quaternion.Euler(0f, yaw, 0f));
             figure.Animate(Vector2.Distance(pos, lastPos), dt);
+            life?.Update(dt, pos);
             figure.SetVisible(camDist > 0.5f);   // pulled right in, the view is through your eyes
             lastPos = pos;
 
@@ -496,7 +522,7 @@ namespace OgreFalls.World
             float speed = WalkSpeed * analog * TerrainSpeed(map.Get(tileX, tileZ)) * (fwd < 0 ? 0.65f : 1f);
             var delta = wish.normalized * speed * dt;
             var target = pos + delta;
-            var np = Slide(pos, delta, b => HitsWall(b, BodyRadius));
+            var np = Slide(pos, delta, b => HitsWall(b, BodyRadius) || (life != null && life.Blocks(pos, b, BodyRadius)));
             if ((np - target).sqrMagnitude > 1e-6f) Bumped(delta.normalized);
             pos = np;
 
@@ -552,6 +578,12 @@ namespace OgreFalls.World
         /// <summary>Stepping onto a square: a town, cave or dungeon takes you in; a gate or stairs take you on.</summary>
         void OnEnterTile()
         {
+            life?.PickUp(tileX, tileZ);
+            EnterTileTravel();
+        }
+
+        void EnterTileTravel()
+        {
             switch (map.Get(tileX, tileZ))
             {
                 case Tile.TownSite: case Tile.CaveSite: case Tile.DungeonSite:
@@ -598,7 +630,7 @@ namespace OgreFalls.World
         void Say(string text)
         {
             message = text;
-            messageUntil = time + 5f;
+            messageUntil = time + Mathf.Clamp(text.Length * 0.06f, 5f, 9f);
         }
 
         void Screenshot()

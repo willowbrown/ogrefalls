@@ -211,6 +211,29 @@ namespace OgreFalls.EditorTools
             player.classModels = models;
             EditorUtility.SetDirty(player);
 
+            // Every model, for the people and creatures of each map and what they hold.
+            if (player.world != null)
+            {
+                var all = new System.Collections.Generic.List<CharacterModel>();
+                foreach (var guid in AssetDatabase.FindAssets("t:GameObject", new[] { Characters.TrimEnd('/') }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!path.EndsWith(".glb")) continue;
+                    var clips = new System.Collections.Generic.List<AnimationClip>();
+                    foreach (var a in AssetDatabase.LoadAllAssetsAtPath(path))
+                        if (a is AnimationClip c && !c.name.StartsWith("__preview__")) clips.Add(c);
+                    all.Add(new CharacterModel
+                    {
+                        key = System.IO.Path.GetFileNameWithoutExtension(path),
+                        prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path),
+                        clips = clips.ToArray(),
+                    });
+                }
+                player.world.characterModels = all.ToArray();
+                EditorUtility.SetDirty(player.world);
+                Debug.Log($"OgreFalls: {all.Count} character models for people and creatures.");
+            }
+
             // The free camera stays on the camera, switched off until F1.
             if (player.cam != null && player.cam.TryGetComponent<FlyCamera>(out var fly) && fly.enabled)
             {

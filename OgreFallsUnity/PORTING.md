@@ -104,7 +104,7 @@ them as you move.
 - Space jumps.
 - Page Up and Page Down look up and down, and Home looks ahead.
 - Tab or Esc frees the pointer (then hold the right button to look). Clicking takes it back.
-- E uses what is in front of you (doors).
+- E talks to whoever is beside you, or uses what is in front of you (doors).
 - F12 saves a screenshot.
 
 **Controller:** the left stick walks and the right stick looks. L3 turns auto-run on and off. R3 steps the zoom, or
@@ -153,9 +153,43 @@ door (it must open) and climbs the ladder (it must end up back on the world).
 
 Not yet:
 - Sealing: the final place and the Shattered Isles aren't closed off (`SealedFalls`, `IsleSealed`).
-- No people, items, chests, enemies or bosses are shown, and traps don't spring (hidden traps look like floor).
+- Traps don't spring (hidden traps look like floor).
 - As in the raylib game, the shop counter isn't solid: you can walk through it.
 - Caves are lit only by your torch and their crystals, so big chambers fade into the dark.
+
+## People, items and creatures (first pass, done)
+
+`Inhabitants` puts the people, the things lying about and the creatures of the map you're on into the scene, and
+moves them each frame as `GamePlay.cs` and `Realtime.cs` do. `GameMaps` now also leaves out what your save says is
+gone: slain bosses, the fire crystals once Morvanna is dead, and the recruits you've hired.
+
+- **Models:** `CharacterLooks` is the table from `CharacterModels.cs` (which `.glb` each person or creature uses, its
+  height, tint, colours and what it holds). `CharacterFigure` scales long beasts by their length, recolours them, plays
+  the attack clip, and puts a sword, staff, bow or axe in the hand bone. The fire crystal is built in code. Snakes,
+  leeches, sea serpents and salamanders have no `.glb` in the raylib table; they borrow the dragon and the slime,
+  tinted.
+- **People** stand where the map puts them, face you when you come near, and the ones who wander take a step to a
+  free square now and then (a 1-in-4 chance each second, gliding 0.45 s). **E** (or the controller's south button)
+  talks to whoever is within reach: villagers go through their lines, and the innkeeper, shopkeepers, priests,
+  recruits, ferrymen, boatmen and the captain say what they're there for.
+- **Things:** potions, fire scrolls, arrows and the Captain's Seal hover and turn; gold and chests sit on the floor
+  (a chest's lock faces open floor). Walking onto one picks it up and says what it was; it's then gone for the rest of
+  the run (`Delta.Taken`).
+- **Creatures** sleep until you come within 7 (6 outdoors) in their sight, then chase you at their speed (slow, fast,
+  flying, erratic), push apart from each other, follow a distance map round corners when they can't see you, and go
+  back to sleep outdoors when you're 18 away. Flyers bob in the air. When they reach you they play their attack, but
+  it does nothing yet. You can't walk through people or creatures. Outdoors only those within 40 are modelled.
+
+**Checks:** `WorldShots` adds line-ups of people and creatures (trees hidden for those pictures), townsfolk, and
+things lying in a cave and a dungeon. The play test now also goes into a town and talks to someone, walks onto
+something in the dungeon (it must be picked up), and stands in a creature's sight (it must wake and come at least a
+square closer).
+
+Not yet:
+- Fighting: no attacks either way, no hit points, deaths, loot, experience or levels. Creatures can't hurt you.
+- No bag: what you pick up isn't kept, and the gold isn't added. Your save isn't written.
+- No shops, inn rest, hiring, ferries or boats, quests or the guide; talking only shows a line.
+- Boss specials, ranged attacks and spells, Old Gnasher, traps, and the party following you.
 
 ### Look: still to do
 
@@ -167,14 +201,15 @@ Not yet:
 
 ## What's left, in order
 
-1. **World on screen:** the first pass is done (above), with towns, buildings, caves and dungeons. Still to do: sealing,
-   people, items and enemies on the maps, and the "look: still to do" list.
+1. **World on screen:** the first pass is done (above), with towns, buildings, caves, dungeons, people, things and
+   creatures. Still to do: sealing, traps, and the "look: still to do" list.
 2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
    Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into
    Core and keep a thin `MonoBehaviour` that drives them each frame. Then `BossBrain`, `Quests`, `Guide`,
    `ShopTalk`, `GameBag`, `GameGoods`, `GameIsles`, `GameCinder`, `GameForge` and `GameGnasher` follow.
-4. **Characters:** `CharacterModels` / `GltfFigure` / `Voxel` → prefabs from the `.glb` models with Animator.
+4. **Characters:** the `.glb` models are in (`CharacterFigure`, `CharacterLooks`). Still to do: `Voxel` (the classic
+   figures), and fighting moves beyond the one attack clip.
 5. **UI:** HUD, bag, map, character sheet, shops, dialogue, title and pause menus (`GameUi`, `Art`, `ArtIcons`,
    `ArtWorld`, `Lineup`).
 6. **Sound:** `Sfx.cs` makes every sound in code; feed its samples to `AudioClip.Create`, with an Audio Reverb Zone

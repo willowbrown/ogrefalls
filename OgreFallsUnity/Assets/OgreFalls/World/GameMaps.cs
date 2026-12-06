@@ -59,6 +59,12 @@ namespace OgreFalls.World
         void Apply(GameMap m)
         {
             if (save?.Deltas != null && save.Deltas.TryGetValue(m.Key, out var d)) m.ApplyDelta(d);
+            // As GetMap: bosses you have slain stay dead, and adventurers you hired have left the inn.
+            var flags = save?.Flags;
+            if (flags == null || flags.Count == 0) return;
+            m.Enemies.RemoveAll(e => e.Has(Trait.Boss) && flags.Contains("slain:" + e.Def.Key));
+            if (flags.Contains("slain:morvanna")) m.Enemies.RemoveAll(e => e.Def.Key == "firecrystal");
+            m.Npcs.RemoveAll(n => n.Role == NpcRole.Recruit && flags.Contains("hired:" + n.Name));
         }
 
         /// <summary>Towns on the snowy and volcanic islands stand on snow and ash, not meadow grass (GameIsles.cs).</summary>

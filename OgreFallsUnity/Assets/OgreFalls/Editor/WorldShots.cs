@@ -120,6 +120,62 @@ namespace OgreFalls.EditorTools
                     views.Add(("7-player", eye, eye + f));
                     float my = builder.Shape.WalkHeight(meadow.x, meadow.y);
                     views.Add(("8-classes", G(meadow.x + 0.3f, my + 0.75f, meadow.y - 2.6f), G(meadow.x, my + 0.42f, meadow.y)));
+
+                    // Everyone else who has a model, in rows on the grass north of the classes, facing you.
+                    // A clear stretch of grass for a row: open for 6 squares either side and 6 to the north (where the
+                    // camera stands), no creature within 12, and away from the rows already placed.
+                    var used = new List<Vector2> { meadow };
+                    Vector2 Open()
+                    {
+                        // The best patch: fewest squares that aren't open ground or that rise or fall from the row's
+                        // height, no creature on it, then nearest the start.
+                        Vector2 best = meadow; float bd = float.MaxValue; int bestBad = 0;
+                        for (int x = 8; x < map.W - 8; x++)
+                            for (int z = 9; z < map.H - 3; z++)
+                            {
+                                var p = new Vector2(x, z);
+                                bool near = false;
+                                foreach (var u in used) if ((u - p).sqrMagnitude < 12f * 12f) { near = true; break; }
+                                if (near) continue;
+                                int bad = 0;
+                                float h0 = builder.Shape.WalkHeight(x, z);
+                                for (int dx = -5; dx <= 5; dx++)
+                                    for (int dz = -7; dz <= 1; dz++)
+                                    {
+                                        if (map.T[x + dx, z + dz] is not (Tile.Grass or Tile.Sand or Tile.Road or Tile.Desert or Tile.Tundra or Tile.Snow)) bad++;
+                                        if (Mathf.Abs(builder.Shape.WalkHeight(x + dx, z + dz) - h0) > 0.6f) bad++;
+                                    }
+                                foreach (var e in map.Enemies) if (Mathf.Abs(e.X - x) <= 7 && e.Z - z >= -9 && e.Z - z <= 3) bad += 50;
+                                float score = bad * 10000f + (p - builder.StartTile).sqrMagnitude;
+                                if (score < bd) { bd = score; best = p; bestBad = bad; }
+                            }
+                        Debug.Log($"OgreFalls: line-up at {best}, {bestBad} rough squares");
+                        used.Add(best);
+                        return best;
+                    }
+                    void Row(string shot, string[] keys, Vector2 c, float spacing, float camBack, float camUp)
+                    {
+                        for (int i = 0; i < keys.Length; i++)
+                        {
+                            var look = CharacterLooks.For(keys[i]);
+                            var model = look != null ? builder.ModelFile(look.File) : null;
+                            if (model == null || model.prefab == null) { Debug.LogWarning("OgreFalls: no model for " + keys[i]); continue; }
+                            float size = Bestiary.Defs.TryGetValue(keys[i], out var def) ? def.Size : 0.84f;
+                            var fig = new CharacterFigure(model, size * look.Height, look.Colours, look.Tint, look.Long);
+                            if (look.Held != null) fig.Hold(builder.ModelFile(look.Held.File), look.Held);
+                            figures.Add(fig);
+                            float gx = c.x + (i - (keys.Length - 1) / 2f) * spacing;
+                            var at = G(gx, 0f, c.y);
+                            at.y = builder.Shape.WalkHeight(gx, c.y);
+                            fig.Root.transform.SetPositionAndRotation(at, Quaternion.identity);
+                            fig.Animate(0f, 0.016f);
+                        }
+                        float h = builder.Shape.WalkHeight(c.x, c.y);
+                        views.Add((shot, G(c.x, h + camUp, c.y - camBack), G(c.x, h + 0.4f, c.y)));
+                    }
+                    Row("8b-people", new[] { "villager", "villager2", "villager3", "innkeeper", "shopkeeper", "smith", "wizard", "priest", "captain", "ferryman" }, Open(), 0.75f, 4.2f, 1.3f);
+                    Row("8c-creatures", new[] { "rat", "wolf", "goblin", "slime", "bat", "boar", "bandit", "spider" }, Open(), 0.95f, 4.2f, 1.3f);
+                    Row("8d-creatures", new[] { "skeleton", "zombie", "orc", "wraith", "troll", "ogre", "golem", "wyvern" }, Open(), 1.15f, 5.2f, 1.6f);
                 }
             }
 
@@ -143,6 +199,8 @@ namespace OgreFalls.EditorTools
             Render(cam, rt);
             Render(cam, rt);
             string shownKey = "world";
+            var life = new Inhabitants(builder, builder.Current, builder.CurrentShape, null);
+            var hidden = new List<GameObject>();
             foreach (var (key, name, pos, look) in all)
             {
                 cam.transform.position = pos;
@@ -151,8 +209,19 @@ namespace OgreFalls.EditorTools
                 {
                     builder.Show(builder.Maps.Get(key));
                     shownKey = key;
+                    life.Destroy();
+                    life = new Inhabitants(builder, builder.Current, builder.CurrentShape, null);
                     Render(cam, rt);
                 }
+                // The people and creatures pose for the picture (as if you stood at the camera).
+                var you = GameSpace.ToGame(pos);
+                for (int i = 0; i < 3; i++) life.Update(0.02f, you);
+                // The line-ups stand wherever there was room: the trees and rocks are taken away for those pictures.
+                bool lineUp = name is "8b-people" or "8c-creatures" or "8d-creatures";
+                if (lineUp)
+                    foreach (var t in Object.FindObjectsByType<Transform>())
+                        if (t.name == "Foliage") { t.gameObject.SetActive(false); hidden.Add(t.gameObject); }
+                if (!lineUp) { foreach (var g in hidden) if (g != null) g.SetActive(true); hidden.Clear(); }
                 // You carry a torch underground: it's at your right hand, a little in front of the camera.
                 builder.Follow(pos, pos + cam.transform.right * 0.2f + cam.transform.forward * 1.6f - Vector3.up * 0.15f);
                 Render(cam, rt);
@@ -164,6 +233,7 @@ namespace OgreFalls.EditorTools
             }
             Debug.Log($"OgreFalls: saved {all.Count} screenshots of world {seed} to {dir}");
             foreach (var fig in figures) fig.Destroy();
+            life.Destroy();
             builder.Clear();
             Object.DestroyImmediate(rt);
             EditorSceneManager.OpenScene(scene.path, OpenSceneMode.Single);   // drop the built world, unsaved
@@ -183,6 +253,10 @@ namespace OgreFalls.EditorTools
             var house = town.Buildings.Find(b => b.Kind != BuildingKind.Inn) ?? (town.Buildings.Count > 0 ? town.Buildings[0] : null);
             if (house != null)
                 views.Add((town.Key, "11-town-house", G(house.DoorX + 1.5f, y + 1.0f, house.DoorZ + 3.2f), G(house.DoorX, y + 0.8f, house.DoorZ)));
+            // A townsperson, close up.
+            var folk = town.Npcs.Find(n => n.Wanders) ?? (town.Npcs.Count > 0 ? town.Npcs[0] : null);
+            if (folk != null)
+                views.Add((town.Key, "11b-townsfolk", G(folk.X + 0.5f, y + 0.9f, folk.Z + 1.8f), G(folk.X, y + 0.5f, folk.Z)));
             foreach (var kind in new[] { BuildingKind.Inn, BuildingKind.Weapons, BuildingKind.Magic, BuildingKind.House })
             {
                 var b = town.Buildings.Find(k => k.Kind == kind);
@@ -201,6 +275,22 @@ namespace OgreFalls.EditorTools
             var at = new Vector2(m.UpX, m.UpZ) - f * 0.3f;
             views.Add((key, $"13-{label}", G(at.x, 0.95f, at.y), G(at.x + f.x * 5f, 0.6f, at.y + f.y * 5f)));
             views.Add((key, $"14-{label}-ladder", G(m.UpX + f.x * 2.6f, 0.8f, m.UpZ + f.y * 2.6f), G(m.UpX, 1.1f, m.UpZ)));
+            // Things lying about: a chest, and something else.
+            foreach (bool chest in new[] { true, false })
+            {
+                bool done = false;
+                foreach (var it in m.Items)
+                {
+                    if ((it.Kind == ItemKind.Chest) != chest || done) continue;
+                    for (int k = 0; k < 4 && !done; k++)
+                    {
+                        int ex = it.X + Dirs.DX[k] * 2, ez = it.Z + Dirs.DZ[k] * 2;
+                        if (!m.Walkable(ex, ez) || !m.Walkable(it.X + Dirs.DX[k], it.Z + Dirs.DZ[k])) continue;
+                        views.Add((key, $"16-{label}-{it.Kind.ToString().ToLower()}", G(ex, 0.75f, ez), G(it.X, 0.1f, it.Z)));
+                        done = true;
+                    }
+                }
+            }
             // Something to look at two squares away along open floor: a door, else the way down.
             foreach (var want in new[] { Tile.Door, Tile.StairsDown })
             {

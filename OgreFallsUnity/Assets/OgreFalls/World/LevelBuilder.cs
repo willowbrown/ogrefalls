@@ -210,7 +210,7 @@ namespace OgreFalls.World
         }
 
         /// <summary>A round thing turned on a lathe: radii at heights, from the bottom up (barrels, candlesticks).</summary>
-        static void Lathe(MeshBuilder mb, int sub, Vector3 at, float[] r, float[] y, int sides = 14, bool capTop = true)
+        internal static void Lathe(MeshBuilder mb, int sub, Vector3 at, float[] r, float[] y, int sides = 14, bool capTop = true)
         {
             int rows = r.Length, start = mb.VertexCount;
             for (int j = 0; j < rows; j++)

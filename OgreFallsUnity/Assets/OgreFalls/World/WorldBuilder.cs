@@ -17,6 +17,16 @@ namespace OgreFalls.World
         public bool useSaveSeed = true;
         public int seed = 1;
         public bool buildOnStart = true;
+        [Tooltip("Every character model (people, creatures, and the things they hold), by file name. Filled by OgreFalls > Set Up Project.")]
+        public CharacterModel[] characterModels = new CharacterModel[0];
+
+        /// <summary>The model from Characters/(file).glb, or null.</summary>
+        internal CharacterModel ModelFile(string file)
+        {
+            if (characterModels != null)
+                foreach (var m in characterModels) if (m != null && m.key == file) return m;
+            return null;
+        }
 
         [Header("Look")]
         public Color skyHorizon = new Color(0.70f, 0.78f, 0.86f);
