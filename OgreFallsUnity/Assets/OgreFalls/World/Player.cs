@@ -516,6 +516,7 @@ namespace OgreFalls.World
             var centre = GameSpace.ToUnity(pos, footY + 0.72f + jumpY * 0.5f);   // the camera rises a little as you jump
             var eye = CameraEye(centre);
             cam.transform.SetPositionAndRotation(eye, Quaternion.Euler(-pitch, yaw, 0f));
+            Aimed = life != null && !IsDead && box.Open == null ? life.AimedFoe(eye, cam.transform.forward, 30f) : null;
             UpdateClearing(eye);
             var hand = figure.Root.transform.position + Vector3.up * 0.9f + Quaternion.Euler(0f, yaw, 0f) * Vector3.right * 0.18f;
             world.Follow(centre, hand);
@@ -833,8 +834,15 @@ namespace OgreFalls.World
             return GameSpace.ToUnity(pos, footY + 0.55f) + fwd * 0.3f + right * 0.1f;
         }
 
-        /// <summary>Where the crosshair points: the first creature or surface along the camera's ray.</summary>
-        Vector3 Crosshair() => life.AimPoint(cam.transform.position, cam.transform.forward, 30f);
+        /// <summary>Where the crosshair points: the foe it is on (see AimedFoe), or else the first surface along the camera's ray.</summary>
+        Vector3 Crosshair()
+        {
+            var foe = life.AimedFoe(cam.transform.position, cam.transform.forward, 30f);
+            return foe != null ? life.ChestOf(foe) : life.AimPoint(cam.transform.position, cam.transform.forward, 30f);
+        }
+
+        /// <summary>The foe under the crosshair this frame (for drawing it red, with the foe's name and health).</summary>
+        internal Enemy Aimed { get; private set; }
 
         /// <summary>An arrow (Z) or a fire scroll (X), at the crosshair or at <paramref name="at"/>.</summary>
         internal void Shoot(string what, Vector3? at = null)
@@ -1021,13 +1029,7 @@ namespace OgreFalls.World
                 shadow = new GUIStyle(style);
                 shadow.normal.textColor = new Color(0, 0, 0, 0.7f);
             }
-            if (!flying && !cursorFree)
-            {
-                var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
-                GUI.color = new Color(1, 1, 1, 0.75f);
-                GUI.DrawTexture(new Rect(c.x - 1, c.y - 1, 3, 3), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-            }
+            if (!flying && !cursorFree && box.Open == null) DrawCrosshair();
             if (Me != null) Hud();
             float h = style.fontSize * 2.2f;
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);

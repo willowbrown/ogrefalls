@@ -213,6 +213,34 @@ namespace OgreFalls.World
             return eye + dir * best;
         }
 
+        /// <summary>
+        /// The foe the crosshair is on: one the camera's ray passes through, or else the one nearest the middle of the
+        /// screen within <paramref name="coneDeg"/> degrees (a little help with aiming), that nothing solid hides.
+        /// </summary>
+        public Enemy AimedFoe(Vector3 eye, Vector3 dir, float range, float coneDeg = 5f)
+        {
+            dir.Normalize();
+            Enemy best = null;
+            float bestScore = float.MaxValue;
+            foreach (var f in foes)
+            {
+                if (!f.E.Live) continue;
+                var chest = ChestOf(f.E);
+                var to = chest - eye;
+                float d = to.magnitude;
+                if (d > range || d < 0.3f) continue;
+                bool through = RayCylinder(eye, dir, FootOf(f.E), Radius(f.E) + 0.1f, Mathf.Max(0.4f, f.E.Def.Size)) >= 0f;
+                float ang = through ? 0f : Vector3.Angle(dir, to);
+                if (ang > coneDeg) continue;
+                bool hidden = false;
+                for (float t = 0.3f; t < d - 0.3f && !hidden; t += 0.1f) hidden = Solid(eye + to / d * t);
+                if (hidden) continue;
+                float score = ang * 4f + d * 0.05f;
+                if (score < bestScore) { bestScore = score; best = f.E; }
+            }
+            return best;
+        }
+
         /// <summary>A creature's chest: where the tests aim.</summary>
         public Vector3 ChestOf(Enemy e) => FootOf(e) + Vector3.up * Mathf.Max(0.2f, e.Def.Size * 0.5f);
 

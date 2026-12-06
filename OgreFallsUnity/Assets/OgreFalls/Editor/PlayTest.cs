@@ -44,7 +44,7 @@ namespace OgreFalls.EditorTools
         }
 
         static int step, offTiles;
-        static NetLink fakeLink; static NetSnap coopSnap; static bool signsShown; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
+        static NetLink fakeLink; static NetSnap coopSnap; static bool signsShown, aimedOk; static bool coopWelcomed, coopJoined, coopMoved, coopLeft, coopOk; static Vector2 coopFrom, coopTo;
         static float began;
         static float stepStart;
         static Keyboard kb;
@@ -485,6 +485,7 @@ namespace OgreFalls.EditorTools
                         if (foe != null) break;
                     }
                     if (foe != null) { foe.FrozenUntil = 1e9f; foe.Hp = foe.MaxHp = 100000; }   // test only: it stands and lasts
+                    if (foe != null) player.FaceTowards(new Vector2(foe.To.X, foe.To.Y));   // for the crosshair: it should find the foe
                     Next(Keys());
                     return;
                 case 42:
@@ -493,6 +494,11 @@ namespace OgreFalls.EditorTools
                 {
                     if (t < (step == 42 ? 0.6f : 1.2f)) return;
                     if (foe == null) { ranged = true; Log("no second creature to shoot at"); Goto(60); return; }
+                    if (step == 42)
+                    {
+                        aimedOk = player.Aimed == foe;
+                        Log($"crosshair: on {(player.Aimed == null ? "nothing" : "the " + player.Aimed.Def.Key)}, the {foe.Def.Key} is {Vector2.Distance(pos, new Vector2(foe.To.X, foe.To.Y)):0.0} away");
+                    }
                     bool alive = map.Enemies.Contains(foe);
                     if (step > 42)
                     {
@@ -1061,7 +1067,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 107:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, co-op {coopOk}, shop signs {signsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && coopOk && signsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, town voices {townVoice}, speech {spoke}, crosshair on the foe {aimedOk}, co-op {coopOk}, shop signs {signsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && townVoice && spoke && aimedOk && coopOk && signsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
