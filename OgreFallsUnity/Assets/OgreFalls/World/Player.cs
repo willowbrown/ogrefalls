@@ -492,6 +492,7 @@ namespace OgreFalls.World
 
             figure.Root.transform.SetPositionAndRotation(GameSpace.ToUnity(pos, footY + jumpY), Quaternion.Euler(0f, yaw, 0f));
             figure.Animate(Vector2.Distance(pos, lastPos), dt, time - swingAt);
+            if (life != null) figure.Flash(Mathf.Max(0f, 1f - (life.Time - life.YouHurtAt) / 0.3f) * 0.8f);
             if (Vector2.Distance(pos, lastPos) > dt * 0.8f && jumpY <= 0.01f && (stepSound -= dt) <= 0f) { stepSound = 0.36f; Sounds.Play(Snd.Step, map.Key == "world" ? 0.3f : 0.45f, 0.12f); }
             if (life != null) life.YouFacing = GameSpace.YawDir(yaw);
             if (!Frozen) life?.Update(dt, pos);

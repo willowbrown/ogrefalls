@@ -10,7 +10,7 @@ namespace OgreFalls.World
     static class WorldSites
     {
         public const int Stone = 0, Wood = 1, RoofTiles = 2, Plaster = 3, Dark = 4, Lava = 5, Sail = 6,
-            Timber = 7, Glass = 8, Flame = 9, Flowers = 10, Water = 11, Count = 12;
+            Timber = 7, Glass = 8, Flame = 9, Flowers = 10, Water = 11, Moss = 12, FallWater = 13, Pool = 14, Count = 15;
 
         public static void Build(WorldShape shape, Material[] mats, Transform parent)
         {
@@ -34,7 +34,10 @@ namespace OgreFalls.World
                 {
                     case PlaceKind.Town: Town(b, g, seed); break;
                     case PlaceKind.Cave: Cave(b, g, seed); break;
-                    default: Tower(b, g, seed, p.IsFinal); break;
+                    default:
+                        if (p.IsFinal) { float yaw = FacingYaw(map, p.X, p.Z); Falls(b, g, seed, yaw); FallsSheet(g, yaw, mats[FallWater], parent); }
+                        else Tower(b, g, seed, false);
+                        break;
                 }
                 if (p.IsPort && map.In(p.ShipX, p.ShipZ)) Ship(b, new Vector3(p.ShipX, 0f, p.ShipZ), seed);
             }
@@ -98,6 +101,86 @@ namespace OgreFalls.World
         }
 
         /// <summary>A ruined stone keep for dungeons; the last one (the Ogre King's) is taller and darker.</summary>
+        /// <summary>Which way a place opens onto walkable ground, as a yaw (0 faces +z).</summary>
+        static float FacingYaw(GameMap map, int x, int z)
+        {
+            int k = GameMaps.OpenDir(map, x, z);
+            return Mathf.Atan2(Dirs.DX[k], Dirs.DZ[k]) * Mathf.Rad2Deg;
+        }
+
+        // Ogre Falls (Sites3D.FallsVoxels): a tall mossy cliff with a channel cut in its top, the river pouring off the
+        // lip down its face into a rocky pool, on the side that opens onto the land.
+        const float FallsTop = 1.26f, FallsHalf = 0.17f, FS = 1.7f;   // FS: the whole thing, scaled up to stand among the trees
+
+        static void Falls(MeshBuilder b, Vector3 g, int seed, float yaw)
+        {
+            var rot = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 At(float x, float y, float z) => g + rot * (FS * new Vector3(x, y, z));
+            // The cliff: columns of rock behind the falls, stepping down at the shoulders, mossy on top.
+            for (int i = 0; i < 9; i++)
+            {
+                float x = -0.52f + i * 0.13f;
+                bool channel = Mathf.Abs(x) < FallsHalf;
+                float h = channel ? FallsTop : FallsTop + 0.06f + Noise.Hash(seed, i, 21) * 0.24f;
+                if (Mathf.Abs(x) > 0.42f) h -= 0.34f;
+                float depth = 0.5f + Noise.Hash(seed, i, 22) * 0.12f;
+                b.Box(Stone, At(x, h / 2f - 0.05f, -depth / 2f - 0.02f), FS * new Vector3(0.14f, h + 0.1f, depth), yaw);
+                if (!channel) b.Box(Moss, At(x, h + 0.02f, -depth / 2f - 0.02f), FS * new Vector3(0.15f, 0.05f, depth + 0.01f), yaw);
+                else b.Box(Pool, At(x, h + 0.01f, -depth / 2f), FS * new Vector3(0.14f, 0.03f, depth), yaw);   // the river, running to the edge
+                for (int j = 0; j < 3; j++)   // rough faces
+                    b.Blob(Stone, At(x + (Noise.Hash(seed, i, 30 + j) - 0.5f) * 0.08f, 0.15f + j * h * 0.3f, 0.005f), FS * Vector3.one * (0.05f + Noise.Hash(seed, i, 40 + j) * 0.04f), 0.35f, seed + i * 7 + j, 1);
+            }
+            // The pool and its rocky rim, and foam where the water lands.
+            b.Blob(Pool, At(0f, 0.035f, 0.26f), FS * new Vector3(0.36f, 0.02f, 0.3f), 0.05f, seed + 3, 2, true);
+            for (int i = 0; i < 11; i++)
+            {
+                float a = Mathf.PI * (0.05f + 0.9f * i / 10f);
+                b.Blob(Stone, At(Mathf.Cos(a) * 0.42f, 0.04f, 0.26f + Mathf.Sin(a) * 0.34f), FS * Vector3.one * (0.05f + Noise.Hash(seed, i, 50) * 0.05f), 0.35f, seed + 60 + i, 1, true);
+            }
+            for (int i = 0; i < 6; i++)
+                b.Blob(Plaster, At((i - 2.5f) * 0.06f, 0.06f, 0.1f + Noise.Hash(seed, i, 70) * 0.05f), FS * new Vector3(0.05f, 0.03f, 0.04f), 0.4f, seed + 80 + i, 1, true);
+        }
+
+        /// <summary>The falling water: a sheet that bows out over the lip and drops into the pool, its streaks flowing down.</summary>
+        static void FallsSheet(Vector3 g, float yaw, Material mat, Transform parent)
+        {
+            var rot = Quaternion.Euler(0f, yaw, 0f);
+            const int Rows = 14;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            float v = 0f;
+            Vector3 last = Vector3.zero;
+            for (int r = 0; r <= Rows; r++)
+            {
+                float t = r / (float)Rows;
+                // Out over the lip, then falling ever more steeply: a curve like a real fall's.
+                float y = FallsTop + 0.02f - t * (FallsTop - 0.03f);
+                float z = 0.03f + 0.11f * Mathf.Sqrt(t) - 0.03f * t;
+                float spread = FallsHalf * (1f + 0.25f * t);
+                var mid = new Vector3(0f, y, z);
+                if (r > 0) v += Vector3.Distance(mid, last) * 2.2f;
+                last = mid;
+                verts.Add(g + rot * (FS * new Vector3(-spread, y, z))); uvs.Add(new Vector2(0f, v));
+                verts.Add(g + rot * (FS * new Vector3(spread, y, z))); uvs.Add(new Vector2(1f, v));
+                if (r > 0)
+                {
+                    int i = r * 2;
+                    tris.AddRange(new[] { i - 2, i, i - 1, i - 1, i, i + 1 });       // front
+                }
+            }
+            var mesh = new Mesh { name = "Ogre Falls water" };
+            mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var go = new GameObject("Ogre Falls water");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            go.AddComponent<FallsFlow>().Mat = mat;
+        }
+
         static void Tower(MeshBuilder b, Vector3 g, int seed, bool final)
         {
             float h = final ? 0.95f : 0.65f, r = 0.2f;

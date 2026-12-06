@@ -543,23 +543,27 @@ namespace OgreFalls.World
         static Material[] SiteMaterials()
         {
             if (siteMats != null) return siteMats;
-            var stone = Pattern("Stone", 3, (u, v) => 0.65f + 0.4f * Noise.Fbm(u * 20f, v * 20f, 8, 4, 20));
-            var wood = Pattern("Wood", 4, (u, v) => 0.65f + 0.35f * Noise.Fbm(u * 3f, v * 30f, 9, 4, 3));
+            System.Func<float, float, float> stoneF = (u, v) => 0.65f + 0.4f * Noise.Fbm(u * 20f, v * 20f, 8, 4, 20),
+                woodF = (u, v) => 0.65f + 0.35f * Noise.Fbm(u * 3f, v * 30f, 9, 4, 3);
+            var stone = Pattern("Stone", 3, stoneF);
+            var wood = Pattern("Wood", 4, woodF);
+            var stoneN = Bump("Stone", stoneF, 10f); var woodN = Bump("Wood", woodF, 6f);
             var m = new Material[WorldSites.Count];
-            m[WorldSites.Stone] = Lit("Stone", new Color(0.58f, 0.56f, 0.52f), 0.2f, stone);
-            m[WorldSites.Wood] = Lit("Wood", new Color(0.45f, 0.32f, 0.2f), 0.15f, wood);
+            m[WorldSites.Stone] = WithBump(Lit("Stone", new Color(0.58f, 0.56f, 0.52f), 0.2f, stone), stoneN);
+            m[WorldSites.Wood] = WithBump(Lit("Wood", new Color(0.45f, 0.32f, 0.2f), 0.15f, wood), woodN);
             // Rows of overlapping clay tiles, every other row shifted half a tile (4 rows and 4 tiles per unit).
-            var tiles = Pattern("RoofTiles", 5, (u, v) =>
+            System.Func<float, float, float> tilesF = (u, v) =>
             {
                 float row = v * 4f, fr = row - Mathf.Floor(row);
                 float col = u * 4f + (Mathf.Floor(row) % 2f) * 0.5f, fc = col - Mathf.Floor(col);
                 float edge = Mathf.Min(Mathf.Min(fc, 1f - fc) * 6f, 1f) * Mathf.Lerp(0.55f, 1f, fr);
                 return (0.55f + 0.45f * edge) * (0.85f + 0.3f * Noise.Hash(Mathf.FloorToInt(col), Mathf.FloorToInt(row), 5));
-            });
+            };
+            var tiles = Pattern("RoofTiles", 5, tilesF);
             var plaster = Pattern("Plaster", 6, (u, v) => 0.86f + 0.14f * Noise.Fbm(u * 12f, v * 12f, 10, 4, 12));
-            m[WorldSites.RoofTiles] = Lit("Roof", new Color(0.6f, 0.27f, 0.16f), 0.25f, tiles);
+            m[WorldSites.RoofTiles] = WithBump(Lit("Roof", new Color(0.6f, 0.27f, 0.16f), 0.25f, tiles), Bump("RoofTiles", tilesF, 8f));
             m[WorldSites.Plaster] = Lit("Plaster", new Color(0.88f, 0.83f, 0.72f), 0.08f, plaster);
-            m[WorldSites.Timber] = Lit("Timber", new Color(0.24f, 0.16f, 0.1f), 0.15f, wood);
+            m[WorldSites.Timber] = WithBump(Lit("Timber", new Color(0.24f, 0.16f, 0.1f), 0.15f, wood), woodN);
             m[WorldSites.Glass] = Lit("Window glass", new Color(0.08f, 0.1f, 0.12f), 0.92f);
             m[WorldSites.Flame] = Lit("Flame", new Color(1f, 0.6f, 0.2f), 0f, null, new Color(6f, 2.6f, 0.6f));
             m[WorldSites.Flowers] = Lit("Flowers", new Color(0.75f, 0.2f, 0.3f), 0.1f, Pattern("Petals", 7, (u, v) => 0.5f + 0.7f * Noise.Value(u * 32f, v * 32f, 11, 32)));
@@ -567,7 +571,42 @@ namespace OgreFalls.World
             m[WorldSites.Dark] = Lit("Darkness", new Color(0.01f, 0.01f, 0.01f), 0f);
             m[WorldSites.Lava] = Lit("Lava", new Color(0.3f, 0.06f, 0.01f), 0.6f, null, new Color(4f, 1.3f, 0.25f));
             m[WorldSites.Sail] = Lit("Sail", new Color(0.88f, 0.85f, 0.78f), 0.05f, wood);
+            m[WorldSites.Moss] = WithBump(Lit("Moss", new Color(0.27f, 0.42f, 0.2f), 0.1f, stone), stoneN);
+            var streaks = Pattern("FallStreaks", 8, (u, v) => 0.55f + 0.5f * Noise.Fbm(u * 24f, v * 3f, 13, 3, 3));
+            m[WorldSites.FallWater] = Lit("Falling water", new Color(0.78f, 0.88f, 1f), 0.85f, streaks, new Color(0.08f, 0.12f, 0.18f));
+            m[WorldSites.FallWater].SetFloat("_Cull", 0f);   // both sides of the sheet
+            m[WorldSites.Pool] = Lit("Pool", new Color(0.12f, 0.3f, 0.55f), 0.9f);
             return siteMats = m;
+        }
+
+        /// <summary>A normal map from the same pattern, read as height: gives stone, wood and tiles some relief.</summary>
+        static Texture2D Bump(string name, System.Func<float, float, float> f, float strength)
+        {
+            const int S = 256;
+            var h = new float[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++) h[y * S + x] = Mathf.Clamp01(f(x / (float)S, y / (float)S));
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float hl = h[y * S + (x + S - 1) % S], hr = h[y * S + (x + 1) % S];
+                    float hd = h[((y + S - 1) % S) * S + x], hu = h[((y + 1) % S) * S + x];
+                    var n = new Vector3((hl - hr) * strength, (hd - hu) * strength, 1f).normalized;
+                    px[y * S + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                }
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true, true) { name = name + "_N", wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+            t.SetPixels32(px);
+            t.Apply(true, true);
+            return t;
+        }
+
+        static Material WithBump(Material m, Texture2D bump)
+        {
+            m.EnableKeyword("_NORMALMAP");
+            m.SetTexture("_BumpMap", bump);
+            m.SetFloat("_BumpScale", 1f);
+            return m;
         }
 
         /// <summary>A small tileable greyscale pattern used as a material's base map (its colour tints it).</summary>

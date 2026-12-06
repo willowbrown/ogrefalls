@@ -868,10 +868,11 @@ namespace OgreFalls.EditorTools
                     if (surfaced && !gnasherShot) { gnasherShot = true; Shot("play-10-gnasher"); }
                     bool alive = world.Current.Enemies.Contains(gnasher);
                     if (alive) life(player).Wound(gnasher, gnasher.Hp + 5);
+                    fell = life(player).Falls > 0;
                     var box = player.OpenDialog;
                     bool key = player.Me.Flags.Contains("emberkey:sea") && player.Me.Flags.Contains("slain:oldgnasher");
-                    gnasherOk = gnasherUnder && surfaced && dived && immune && key && box != null && box.Title.EndsWith("Ember Key");
-                    Log($"Old Gnasher: surfaced {surfaced}, dived {dived}, out of reach under water {immune} (after {t:0.0} s); slain {alive}, key {key}, \"{box?.Title}\": {(box != null ? box.Lines[0] : "")}");
+                    gnasherOk = gnasherUnder && surfaced && dived && immune && fell && key && box != null && box.Title.EndsWith("Ember Key");
+                    Log($"Old Gnasher: surfaced {surfaced}, dived {dived}, out of reach under water {immune}, toppled {fell} (after {t:0.0} s); slain {alive}, key {key}, \"{box?.Title}\": {(box != null ? box.Lines[0] : "")}");
                     while (player.OpenDialog != null) player.ChooseOption(0);
                     player.Me.Flags.Clear(); player.Me.Flags.UnionWith(flagsBefore);
                     Goto(96);
@@ -891,7 +892,7 @@ namespace OgreFalls.EditorTools
                         asker = world.Current.Npcs.Find(n => book.QuestFor(n) == q);
                         if (asker != null) break;
                     }
-                    if (asker == null || !StandBeside(player, world.Current, asker.X, asker.Z)) { Log("nobody asks for a letter to be carried"); Goto(99); return; }
+                    if (asker == null || !StandBeside(player, world.Current, asker.X, asker.Z)) { Log("nobody asks for a letter to be carried"); Goto(97); return; }
                     char before = book.Mark(asker);
                     bool overHead = life(player).Heads().Any(h => h.who == asker);
                     player.TalkToNearest(1.6f);
@@ -910,18 +911,38 @@ namespace OgreFalls.EditorTools
                     Log($"{asker.Name} ({before}, over their head {overHead}) offers \"{q.Title}\": taken {offered}, then ({after}); at {port.Name}'s inn: {(paid != null ? string.Join(" ", paid.Lines) : "nothing")}; gold {gold} -> {player.Me.Gold}");
                     while (player.OpenDialog != null) player.ChooseOption(0);
                     player.Me.Flags.Clear(); player.Me.Flags.UnionWith(flagsBefore);
-                    Goto(99);
+                    Goto(97);
                     return;
                 }
+                case 97:   // Ogre Falls: the waterfall stands at the place, its water flowing
+                {
+                    if (t < 0.3f) return;
+                    player.TravelTo("world");
+                    var w = world.Current;
+                    var falls = w.Places.Find(p => p.IsFinal);
+                    int k = GameMaps.OpenDir(w, falls.X, falls.Z);
+                    int sx = falls.X + Dirs.DX[k] * 4, sz = falls.Z + Dirs.DZ[k] * 4;
+                    player.StandAt(sx, sz, DirTo(-Dirs.DX[k], -Dirs.DZ[k]));
+                    var water = GameObject.Find("Ogre Falls water");
+                    fallsShown = water != null && water.GetComponent<MeshFilter>().sharedMesh.vertexCount > 20;
+                    Log($"Ogre Falls at ({falls.X}, {falls.Z}), opening {k}: water sheet {fallsShown}");
+                    Goto(98);
+                    return;
+                }
+                case 98:
+                    if (t < 1.5f) return;
+                    Shot("play-11-falls");
+                    Goto(99);
+                    return;
                 case 99:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, burning ground {fireBurned}, titan fists {fistsCame}, trap {trapSprung}, menus {menus}, sounds {sounds}, victory screen {wonScreen}, haggle {haggleOk}, ate {ate_}, recall {recalled}, chill {chilled}, Old Gnasher {gnasherOk}, letter {letterOk}, quest marks {marksOk}, controller buttons {remapped}, waterfall {fallsShown}, frames off the walkable squares {offTiles}", offTiles == 0 && menus && sounds && wonScreen && haggleOk && ate_ && recalled && chilled && gnasherOk && letterOk && marksOk && remapped && fallsShown && hired && followed && mapped && fireBurned && fistsCame && trapSprung && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
 
         static Vector2Int doorAt;
         static bool doorOpened, picked, approached;
-        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune, remapped;
+        static bool menus, sounds, wonScreen, haggleOk, ate_, recalled, chilled, gnasherOk, letterOk, marksOk, surfaced, dived, gnasherUnder, gnasherShot, immune, remapped, fell, fallsShown;
         static Vector2Int chillFrom; static int chillDir; static float walkFree; static Enemy gnasher;
         static System.Collections.Generic.IEnumerable<(int x, int z)> Around(int cx, int cz, int r) { for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) yield return (x, z); }
         static string talkedTo, said;

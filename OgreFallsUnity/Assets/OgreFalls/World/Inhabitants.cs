@@ -63,6 +63,7 @@ namespace OgreFalls.World
             foreach (var p in people) p.Fig?.Destroy();
             foreach (var m in mates) m.Fig?.Destroy();
             foreach (var f in foes) f.Fig?.Destroy();
+            foreach (var f in falls) f.Fig?.Destroy();
             if (root != null) { if (Application.isPlaying) Object.Destroy(root.gameObject); else Object.DestroyImmediate(root.gameObject); }
         }
 
@@ -126,6 +127,7 @@ namespace OgreFalls.World
             EnsureGnasher();
             UpdateBurns(dt, you);
             UpdateFists(you);
+            UpdateFalls(dt);
         }
 
         void UpdatePeople(float dt, Vector2 you)
@@ -339,6 +341,8 @@ namespace OgreFalls.World
             float yaw = Facing(ref f.Yaw, ref f.Turned, V(e.From), at, at, you, true, dt);
             Place(f.Fig, f.Stand, GameSpace.ToUnity(at, y), yaw, e.Def.Size);
             f.Fig?.Animate(e.Has(Trait.Flying) ? 0f : Vector2.Distance(at, f.Last), dt, time - e.AttackAt);
+            if (e.Hurt > 0f) e.Hurt = Mathf.Max(0f, e.Hurt - dt);
+            Flinch(f.Fig, f.Stand, e.Hurt / 0.3f, yaw);
             f.Last = at;
         }
 
@@ -496,8 +500,7 @@ namespace OgreFalls.World
             var e = f.E;
             map.Enemies.Remove(e);
             foes.Remove(f);
-            f.Fig?.Destroy();
-            if (f.Stand != null) { if (Application.isPlaying) Object.Destroy(f.Stand); else Object.DestroyImmediate(f.Stand); }
+            Fall(f);
             Me.Kills++;
             bool boss = e.Has(Trait.Boss);
             Sounds.Play(Sounds.Death(e), boss ? 1f : 0.85f, 0.08f, boss ? 0.75f : 1.2f - e.Def.Size * 0.3f);

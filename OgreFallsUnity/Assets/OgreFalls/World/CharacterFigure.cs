@@ -163,6 +163,41 @@ namespace OgreFalls.World
             graph.Evaluate(0f);
         }
 
+        MaterialPropertyBlock flashBlock;
+        (Renderer r, int i, string prop, Color c)[] flashColours;
+        float flashNow;
+
+        /// <summary>Tints the figure red by k (0 to 1), for a moment after it's hit.</summary>
+        public void Flash(float k)
+        {
+            k = Mathf.Clamp01(k);
+            if (k <= 0f && flashNow <= 0f) return;
+            flashNow = k;
+            if (flashColours == null)
+            {
+                var list = new System.Collections.Generic.List<(Renderer, int, string, Color)>();
+                foreach (var r in renderers)
+                {
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        var m = mats[i];
+                        if (m == null) continue;
+                        string prop = m.HasProperty("baseColorFactor") ? "baseColorFactor" : m.HasProperty("_BaseColor") ? "_BaseColor" : null;
+                        if (prop != null) list.Add((r, i, prop, m.GetColor(prop)));
+                    }
+                }
+                flashColours = list.ToArray();
+                flashBlock = new MaterialPropertyBlock();
+            }
+            foreach (var (r, i, prop, c) in flashColours)
+            {
+                flashBlock.Clear();
+                if (k > 0f) flashBlock.SetColor(prop, Color.Lerp(c, new Color(1f, 0.12f, 0.08f, c.a), k * 0.75f));
+                r.SetPropertyBlock(flashBlock, i);
+            }
+        }
+
         public void SetVisible(bool on)
         {
             if (on == visible) return;
