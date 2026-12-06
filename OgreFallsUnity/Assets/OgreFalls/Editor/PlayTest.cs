@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using OgreFalls.World;
 using UnityEditor;
@@ -459,7 +460,94 @@ namespace OgreFalls.EditorTools
                     bool out_ = player.MapKey == "world";
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    outOk = out_;
+                    Goto(70);
+                    return;
+                case 70:   // the western ferryman: no passage east without the seal, then with it
+                {
+                    if (t < 0.5f) return;
+                    flagsBefore = new HashSet<string>(player.Me.Flags);
+                    var ferryman = map.Npcs.Find(n => n.Role == NpcRole.Ferryman && n.Port?.Continent == 0);
+                    if (ferryman == null || !StandBeside(player, map, ferryman.X, ferryman.Z)) { Log("no western ferryman to talk to"); EndSea(player); return; }
+                    player.Me.Flags.Remove("seal");
+                    string title = player.TalkToNearest(1.6f);
+                    var no = player.OpenDialog;
+                    bool refused = title == "Ferryman" && no != null && no.Options.Count == 1;
+                    if (no != null) player.ChooseOption(0);
+                    player.Me.Flags.Add("seal");
+                    player.TalkToNearest(1.6f);
+                    var yes = player.OpenDialog;
+                    bool offered = yes != null && yes.Options.Count >= 2 && yes.Options[0].Label.StartsWith("Sail to");
+                    Log($"ferryman at {ferryman.Port.Name}: without the seal {(refused ? "refused" : "did NOT refuse")}; with it: \"{yes?.Options[0].Label}\"");
+                    seaGold = player.Me.Gold;
+                    if (!refused || !offered) { EndSea(player); return; }
+                    player.ChooseOption(0);
+                    Goto(71);
+                    return;
+                }
+                case 71:   // ashore in the east, and the captain there: to the Isles with the chart
+                {
+                    if (t < 1.5f) return;
+                    var east = map.Places.Find(p => p.IsPort && p.Continent == 1);
+                    float d = Vector2.Distance(pos, new Vector2(east.LandX, east.LandZ));
+                    ferried = d < 1.5f && player.Me.Gold < seaGold;
+                    Log($"after the ferry: {d:0.0} from {east.Name}'s landing, gold {seaGold} -> {player.Me.Gold}");
+                    Shot("play-9a-ferry");
+                    var captain = map.Npcs.Find(n => n.Role == NpcRole.Captain && n.Port == east) ?? map.Npcs.Find(n => n.Role == NpcRole.Ferryman && n.Port == east);
+                    if (captain == null || !StandBeside(player, map, captain.X, captain.Z)) { Log("no captain at the eastern port"); EndSea(player); return; }
+                    player.Me.Flags.Add("chart");
+                    player.TalkToNearest(1.6f);
+                    var box = player.OpenDialog;
+                    int sail = box == null ? -1 : box.Options.FindIndex(o => o.Label.StartsWith("Sail to the Shattered Isles"));
+                    Log($"{box?.Title}: {(sail >= 0 ? box.Options[sail].Label : "no passage to the Isles")}");
+                    if (sail < 0) { if (box != null) player.ChooseOption(box.Options.Count - 1); EndSea(player); return; }
+                    seaGold = player.Me.Gold;
+                    player.ChooseOption(sail);
+                    Goto(72);
+                    return;
+                }
+                case 72:   // on the Isles: the Forge gates hold without the keys; then a boatman rows you to another island
+                {
+                    if (t < 1.5f) return;
+                    var isles = map.Places.Find(p => p.IsPort && p.Continent == 2);
+                    float d = Vector2.Distance(pos, new Vector2(isles.LandX, isles.LandZ));
+                    sailed = d < 1.5f && player.Me.Flags.Contains("isles");
+                    Log($"after the Gull: {d:0.0} from {isles.Name}'s landing, gold {seaGold} -> {player.Me.Gold}, isles flag {player.Me.Flags.Contains("isles")}");
+                    Shot("play-9b-isles");
+                    var forge = map.Places.Find(p => p.Continent == 2 && p.Island == WorldGen.Kharun && p.Kind != PlaceKind.Town);
+                    if (forge != null)
+                    {
+                        foreach (var k in new[] { "emberkey:ice", "emberkey:fire", "emberkey:sea" }) player.Me.Flags.Remove(k);
+                        player.Enter(forge);
+                        var gate = player.OpenDialog;
+                        forgeShut = gate != null && gate.Lines.Count > 1 && gate.Lines[1].Contains("0 of the 3");
+                        Log($"{forge.Name} without the keys: {(gate != null ? gate.Lines[1] : "it OPENED")}");
+                        if (gate != null) player.ChooseOption(0);
+                    }
+                    else { forgeShut = true; Log("no place on Mount Kharun"); }
+                    var boatman = map.Npcs.Find(n => n.Role == NpcRole.Boatman && n.Landing != null && n.Landing.Island == WorldGen.Saltspray);
+                    if (boatman == null || !StandBeside(player, map, boatman.X, boatman.Z)) { Log("no boatman on Saltspray"); EndSea(player); return; }
+                    player.TalkToNearest(1.6f);
+                    var row = player.OpenDialog;
+                    if (row == null || row.Options.Count < 2) { Log("the boatman offers nothing"); EndSea(player); return; }
+                    rowTo = map.Landings.Find(l => row.Options[0].Label.Contains(l.Name));
+                    Log($"{row.Title}: \"{row.Options[0].Label}\"");
+                    player.ChooseOption(0);
+                    Goto(73);
+                    return;
+                }
+                case 73:
+                {
+                    if (t < 1.5f) return;
+                    float d = rowTo == null ? 99f : Vector2.Distance(pos, new Vector2(rowTo.LandX, rowTo.LandZ));
+                    rowed = d < 1.5f;
+                    Log($"rowed to {rowTo?.Name}: {d:0.0} from its landing");
+                    Shot("play-9c-rowed");
+                    EndSea(player);
+                    return;
+                }
+                case 74:
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && outOk && ferried && sailed && forgeShut && rowed && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -480,6 +568,31 @@ namespace OgreFalls.EditorTools
         static Enemy boss;
         static int enemiesBefore;
         static bool bossDone, bossPhases, bossReward;
+        static bool outOk, ferried, sailed, forgeShut, rowed;
+        static int seaGold;
+        static Landing rowTo;
+        static HashSet<string> flagsBefore;
+
+        /// <summary>Stands you on a free square beside someone, facing them. False if there's none.</summary>
+        static bool StandBeside(Player player, GameMap map, int x, int z)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = x + Dirs.DX[k], nz = z + Dirs.DZ[k];
+                if (!map.In(nx, nz) || !map.Walkable(nx, nz)) continue;
+                player.StandAt(nx, nz, (k + 2) % 4);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>The voyages are done (or couldn't be tried): your flags as they were, and on to the end.</summary>
+        static void EndSea(Player player)
+        {
+            if (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);
+            if (flagsBefore != null) { player.Me.Flags.Clear(); player.Me.Flags.UnionWith(flagsBefore); }
+            Goto(74);
+        }
 
         static int DirTo(int dx, int dz)
         {

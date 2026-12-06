@@ -57,6 +57,7 @@ namespace OgreFalls.World
         public bool IsDead => Me != null && Me.Dead;
         readonly DialogBox box = new DialogBox();
         Trade trade;
+        Voyages sea;
         /// <summary>The menu on screen (the inn, a shop, the bag), or null.</summary>
         internal Dialog OpenDialog => box.Open;
         internal void ChooseOption(int i) => box.Choose(i);
@@ -99,6 +100,7 @@ namespace OgreFalls.World
             world.Maps.Adopt(Me.Data);
             world.Maps.LiveFlags = Me.Flags;
             trade = new Trade(Me, () => map, Say, box.Show, SaveGame);
+            sea = new Voyages(Me, world.Map, Say, box.Show, Land);
             box.Close();
             slainAt = -10f;
 
@@ -198,6 +200,7 @@ namespace OgreFalls.World
 
         void EnterPlace(Place p)
         {
+            if (sea.Sealed(p)) return;   // Mount Kharun, until you hold the Ember Keys
             if (p.Kind == PlaceKind.Town)
             {
                 var town = world.Maps.Get(p.Key);
@@ -208,6 +211,19 @@ namespace OgreFalls.World
                 var first = world.Maps.Get(p.Key + "/L1");
                 Go(() => Arrive(first, new Vector2(first.UpX, first.UpZ), GameMaps.OpenDir(first, first.UpX, first.UpZ)));
             }
+        }
+
+        /// <summary>Innkeepers and shopkeepers do business; the ferryman, the captain and the boatmen take you places.</summary>
+        /// <summary>For tests: as if you'd walked onto a place's square.</summary>
+        internal void Enter(Place p) => EnterPlace(p);
+
+        bool Business(Npc who) => trade.Talk(who) || sea.Talk(who);
+
+        /// <summary>Ashore on the world map after a voyage (Voyages): the screen fades, and you're told how it went.</summary>
+        void Land(int x, int z, int dir, string told)
+        {
+            var w = world.Map;
+            Go(() => { Arrive(w, new Vector2(x, z), dir); Say(told); });
         }
 
         void LeaveToWorld()
@@ -263,7 +279,7 @@ namespace OgreFalls.World
         void UseInFront()
         {
             var who = life?.PersonNear(pos, 1.6f);
-            if (who != null) { if (!trade.Talk(who)) Say(Inhabitants.Talk(who, map)); return; }
+            if (who != null) { if (!Business(who)) Say(Inhabitants.Talk(who, map)); return; }
             var f = GameSpace.YawDir(yaw);
             for (float d = 0.5f; d <= 1.2f; d += 0.1f)
             {
@@ -281,7 +297,7 @@ namespace OgreFalls.World
         {
             var who = life?.PersonNear(pos, reach);
             if (who == null) return null;
-            if (trade.Talk(who)) return box.Open?.Title;   // the innkeeper or a shopkeeper: their menu opens
+            if (Business(who)) return box.Open?.Title;   // the innkeeper, a shopkeeper, the ferryman: their menu opens
             string s = Inhabitants.Talk(who, map);
             Say(s);
             return s;

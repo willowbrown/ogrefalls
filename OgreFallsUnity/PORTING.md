@@ -186,7 +186,7 @@ something in the dungeon (it must be picked up), and stands in a creature's sigh
 square closer).
 
 Not yet:
-- No hiring, ferries or boats, quests or the guide; talking to them only shows a line.
+- No hiring, quests or the guide; talking to recruits and quest givers only shows a line.
 - Traps, Old Gnasher diving, and the party following you.
 
 ## Fighting (first pass, done)
@@ -317,9 +317,36 @@ Not yet:
 - The Cinder Queen's burning ground, Old Gnasher's diving and Morvanna's titan fists and crystal shield. These three
   fight as plain bosses with phases, speeches and helpers.
 - The raylib victory screen after the Ogre King, and the closing story after Morvanna. A box stands in for each.
-- What the rewards open: the ferry east (the seal), sailing to the Isles (the chart) and the Titan's Forge door (the
-  keys). The flags are set and saved, but nothing reads them yet.
 - Only the Bandit Lord is tested. The slams, venom fan and blink are ported but no test covers them.
+
+## Ferries, sailing and the Forge gates (first pass, done)
+
+`World/Voyages.cs` ports the ferry (`GamePlay.FerryDialog`, `Sail`) and Captain Brannoc and the boatmen
+(`GameIsles.CaptainDialog`, `BoatDialog`, `RowTo`). Talk to them with E. The fare comes out of your gold, the screen
+fades, and you step ashore on the world map facing the dock you came in by.
+
+- **The ferry** runs between the two old lands. Going east needs the Captain's Seal; coming back west is always open.
+  The fare is 40 gold, plus 15 for each companion.
+- **Captain Brannoc**, at the eastern port, sails to the Shattered Isles once you have the Ogre King's sea chart. The
+  fare is 80 gold, plus 20 for each companion. In a world with no room for him by the dock, the ferryman rows you
+  out to his ship instead. The first landing sets the `isles` flag and has its own welcome. He sails you back from
+  Gullhaven too.
+- **The boatmen** of the Isles row you between the islands. The fare is 15 gold, plus 5 for each companion.
+- **The Titan's Forge** (any cave or dungeon on Mount Kharun) stays shut until you hold the three Ember Keys and have
+  done 6 of the Isles' 8 tasks. A box says which is missing. Tasks are counted from your save's `questdone:` flags,
+  because quests aren't ported yet.
+- **Play test:** steps 70–73 run after you climb out of the dungeon:
+  - The western ferryman refuses without the seal, then sails with it.
+  - The captain takes you to the Isles with the chart.
+  - The Forge gates hold without the keys.
+  - A boatman rows you from Saltspray to another island.
+
+  The test then puts your flags back as they were.
+
+Not yet:
+- No ship on the water during the crossing. You fade out and land, as in the raylib game.
+- Ogre Falls itself is still open before every old-land task is done (`SealedFalls` waits for quests).
+- Taking the Isles' tasks, so for a new character the Forge only opens through flags in an old save.
 
 ### Look: still to do
 
