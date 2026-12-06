@@ -545,6 +545,14 @@ namespace OgreFalls.EditorTools
                     if (stashed != null) { player.Me.Data.Party.AddRange(stashed); stashed = null; }   // back with you for the voyages
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
+                    {
+                        int seen = 0;
+                        foreach (bool b in map.Explored) if (b) seen++;
+                        var pic = player.MapPicture;
+                        File.WriteAllBytes(Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "screenshots", "unity")), "play-7b-map.png"), pic.EncodeToPNG());
+                        mapped = seen > 50;
+                        Log($"the map: {seen} squares of the world seen, picture {pic.width}x{pic.height}");
+                    }
                     outOk = out_;
                     Goto(70);
                     return;
@@ -632,7 +640,7 @@ namespace OgreFalls.EditorTools
                     return;
                 }
                 case 74:
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {outOk}, ferry {ferried}, ship {sailed}, forge shut {forgeShut}, rowed {rowed}, quest taken {questTaken}, paid {questPaid}, counted {questCounted}, falls shut {fallsShut}, hired {hired}, companions follow {followed}, map {mapped}, frames off the walkable squares {offTiles}", offTiles == 0 && hired && followed && mapped && doorOpened && outOk && ferried && sailed && forgeShut && rowed && questTaken && questPaid && questCounted && fallsShut && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -658,6 +666,7 @@ namespace OgreFalls.EditorTools
         static SideQuest quest;
         static bool questTaken, questPaid, questCounted, fallsShut;
         static bool hired, followed;
+        static bool mapped;
         static List<Companion> stashed;
         static bool outOk, ferried, sailed, forgeShut, rowed;
         static int seaGold;

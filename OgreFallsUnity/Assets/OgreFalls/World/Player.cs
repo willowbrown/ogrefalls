@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -62,6 +63,7 @@ namespace OgreFalls.World
         /// <summary>The menu on screen (the inn, a shop, the bag), or null.</summary>
         internal Dialog OpenDialog => box.Open;
         internal Questbook Quests => quests;
+        internal Texture2D MapPicture => mapView.Picture(map);
         internal void Hire(Npc n) => trade.Hire(n);
         internal void ChooseOption(int i) => box.Choose(i);
 
@@ -162,8 +164,13 @@ namespace OgreFalls.World
             life.Party = Me.Data.Party;
             life.ShowDialog = box.Show;
             life.SaveNow = SaveGame;
+            Explore();
             Say(m.Key == "world" ? "" : m.Name + ".");
         }
+
+        readonly MapView mapView = new MapView();
+        int SightBonus => (Me.HasLantern ? 2 : 0) + (Me.Class == PartyClass.Archer ? 1 : 0);
+        void Explore() => mapView.Explore(map, tileX, tileZ, SightBonus);
 
         // ------------------------------------------------------------------ going places (Game.cs in the raylib game)
 
@@ -403,6 +410,9 @@ namespace OgreFalls.World
                     bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
                     if (bag) trade.Bag();
                     if (kb != null && kb.pKey.wasPressedThisFrame) trade.PartyMenu();
+                    if (kb != null && kb.mKey.wasPressedThisFrame) mapView.Cycle();
+                    if (kb != null && kb.rightBracketKey.wasPressedThisFrame) mapView.Zoom(1);
+                    if (kb != null && kb.leftBracketKey.wasPressedThisFrame) mapView.Zoom(-1);
                     if (kb != null && kb.iKey.wasPressedThisFrame) box.Show(quests.Sheet());
                     if (kb != null)
                     {
@@ -607,7 +617,7 @@ namespace OgreFalls.World
             pos = np;
 
             int tx = Mathf.RoundToInt(np.x), tz = Mathf.RoundToInt(np.y);
-            if (tx != tileX || tz != tileZ) { tileX = tx; tileZ = tz; OnEnterTile(); }
+            if (tx != tileX || tz != tileZ) { tileX = tx; tileZ = tz; Explore(); OnEnterTile(); }
         }
 
         /// <summary>True if a round body of radius r at p overlaps a square nobody can walk on.</summary>
@@ -875,7 +885,19 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I tasks · P party · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I tasks · P party · M map · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+            if (Me != null && life != null)
+            {
+                var w = world.Map;
+                var marks = new MapView.Marks
+                {
+                    Places = w.Places.Where(p => w.Explored[p.X, p.Z] || Me.Flags.Contains("told:" + p.Key)),
+                    Goal = quests.MarkedGoal(),
+                    Foes = life.SeenFoes(pos),
+                    Party = Me.Data.Party.Select(c => (c.X, c.Z)),
+                };
+                mapView.Draw(map, pos, yaw, marks, style.fontSize / 18f);
+            }
             box.Draw(style.fontSize);
             if (fade > 0f)
             {

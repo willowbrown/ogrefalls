@@ -402,6 +402,13 @@ namespace OgreFalls.World
             return i == 0 ? GuideLine(n) : lines[i - 1];
         }
 
+        /// <summary>The place townsfolk sent you to, if they have: it blinks on the map.</summary>
+        public Place MarkedGoal()
+        {
+            var g = NextGoal(HereContinent());
+            return g != null && Flags.Contains("told:" + g.Value.Where.Key) ? g.Value.Where : null;
+        }
+
         /// <summary>Your next step in a few words.</summary>
         public string QuestLine()
         {

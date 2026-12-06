@@ -372,6 +372,17 @@ namespace OgreFalls.World
         }
 
         /// <summary>What someone says when you talk to them (shops, the inn and hiring aren't in the Unity version yet).</summary>
+        /// <summary>Creatures you can see from where you stand (within 8 squares), for the map.</summary>
+        public IEnumerable<(int x, int z, bool boss)> SeenFoes(Vector2 you)
+        {
+            int px = Mathf.RoundToInt(you.x), pz = Mathf.RoundToInt(you.y);
+            foreach (var f in foes)
+            {
+                var e = f.E;
+                if (Mathf.Abs(e.X - px) + Mathf.Abs(e.Z - pz) <= 8 && map.LineOfSight(px, pz, e.X, e.Z)) yield return (e.X, e.Z, e.Has(Trait.Boss));
+            }
+        }
+
         /// <summary>Everyone in the street, and the point just over their head (Unity space).</summary>
         public IEnumerable<(Npc who, Vector3 head)> Heads()
         {
