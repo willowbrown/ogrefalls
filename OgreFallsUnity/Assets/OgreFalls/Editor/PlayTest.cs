@@ -336,7 +336,7 @@ namespace OgreFalls.EditorTools
                     Log($"Firebolt at the {foe.Def.Key}: {(hit ? $"hit, {foeHp} -> {foe.Hp} hp" : "missed")}");
                     Shot("play-6e-firebolt");
                     ranged = rangedHits >= 2 && hit;
-                    GotoLadder(player, map);
+                    Goto(60);
                     return;
                 }
                 case 41:   // a second creature, a few squares off and in sight: held still (as a frost scroll would), to be shot at
@@ -363,7 +363,7 @@ namespace OgreFalls.EditorTools
                 case 44:   // an arrow, then a fire scroll, then a Firebolt, each aimed at its chest
                 {
                     if (t < (step == 42 ? 0.6f : 1.2f)) return;
-                    if (foe == null) { ranged = true; Log("no second creature to shoot at"); GotoLadder(player, map); return; }
+                    if (foe == null) { ranged = true; Log("no second creature to shoot at"); Goto(60); return; }
                     bool alive = map.Enemies.Contains(foe);
                     if (step > 42)
                     {
@@ -385,7 +385,7 @@ namespace OgreFalls.EditorTools
                             return;
                         }
                         ranged = rangedHits >= 2;
-                        GotoLadder(player, map);
+                        Goto(60);
                         return;
                     }
                     var chest = life(player).ChestOf(foe);
@@ -394,6 +394,56 @@ namespace OgreFalls.EditorTools
                     if (step == 42) { ammo = player.Me.Arrows; player.Shoot("arrow", chest); }
                     else { ammo = player.Me.FireScrolls; player.Shoot("fire", chest); }
                     Next(Keys());
+                    return;
+                }
+                case 60:   // a Bandit Lord, put down a few squares off: it should see you and speak
+                {
+                    if (t < 0.3f) return;
+                    boss = null;
+                    int px = Mathf.RoundToInt(pos.x), pz = Mathf.RoundToInt(pos.y);
+                    for (int r = 3; r <= 5 && boss == null; r++)
+                        for (int k = 0; k < 8 && boss == null; k++)
+                        {
+                            int x = px + Mathf.RoundToInt(Mathf.Cos(k * Mathf.PI / 4f) * r), z = pz + Mathf.RoundToInt(Mathf.Sin(k * Mathf.PI / 4f) * r);
+                            if (!map.In(x, z) || !map.Walkable(x, z) || !map.LineOfSight(px, pz, x, z)) continue;
+                            boss = life(player).Bring("banditlord", new Vector2(x, z));
+                            player.FaceTowards(new Vector2(x, z));
+                        }
+                    player.Me.Hp = player.Me.MaxHp = Mathf.Max(player.Me.MaxHp, 400);   // test only: you outlast it
+                    if (boss == null) { bossDone = true; Log("no room for a boss"); GotoLadder(player, map); return; }
+                    enemiesBefore = map.Enemies.Count;
+                    Goto(61);
+                    return;
+                }
+                case 61:   // hurt it to two thirds (furious), then to a third (desperate: it calls its men)
+                {
+                    if (t < 1.5f) return;
+                    bool spoke = life(player).Spoke(boss);
+                    life(player).Wound(boss, boss.Hp - boss.MaxHp * 2 / 3 + 1);
+                    int phase1 = boss.Phase;
+                    life(player).Wound(boss, boss.Hp - boss.MaxHp / 3 + 1);
+                    int called = map.Enemies.Count - enemiesBefore;
+                    Log($"Bandit Lord: {(spoke ? "spoke" : "said NOTHING")}; at {boss.MaxHp * 2 / 3 - 1} hp phase {phase1}, now {boss.Hp} hp phase {boss.Phase}; {called} came to its call; your health {player.Me.Hp}");
+                    bossPhases = spoke && phase1 == 1 && boss.Phase == 2 && called > 0;
+                    Shot("play-8a-boss");
+                    Goto(62);
+                    return;
+                }
+                case 62:   // let it fight a moment (lunges, parries), then finish it: the Captain's Seal
+                {
+                    if (t < 2.5f) return;
+                    int hp = player.Me.Hp;
+                    bool alive = map.Enemies.Contains(boss);
+                    if (alive) life(player).Wound(boss, boss.Hp + 5);
+                    var box = player.OpenDialog;
+                    bool seal = player.Me.Flags.Contains("seal") && player.Me.Flags.Contains("slain:banditlord");
+                    Log($"Bandit Lord {(alive ? "slain" : "was already dead")}; your health {player.Me.MaxHp} -> {hp}; seal {seal}; dialog \"{box?.Title}\": {(box != null ? string.Join(" ", box.Lines) : "none")}");
+                    bossReward = seal && box?.Title == "The Captain's Seal";
+                    Shot("play-8b-seal");
+                    foreach (var e in map.Enemies.ToArray()) if (e.Def.Key == "bandit" && e.Awake) life(player).Wound(e, e.Hp + 5);   // its men, so the climb out is quiet
+                    if (box != null) player.ChooseOption(0);
+                    bossDone = true;
+                    GotoLadder(player, map);
                     return;
                 }
                 case 10:
@@ -409,7 +459,7 @@ namespace OgreFalls.EditorTools
                     bool out_ = player.MapKey == "world";
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, boss phases {bossPhases}, boss reward {bossReward}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened && (bossDone && bossPhases && bossReward) ? 0 : 2);
                     return;
             }
         }
@@ -427,6 +477,9 @@ namespace OgreFalls.EditorTools
         static int hpAtFoe, hpBefore, killsBefore, swings, landed;
         static float nextSwing;
         static bool killed, fightShot;
+        static Enemy boss;
+        static int enemiesBefore;
+        static bool bossDone, bossPhases, bossReward;
 
         static int DirTo(int dx, int dz)
         {

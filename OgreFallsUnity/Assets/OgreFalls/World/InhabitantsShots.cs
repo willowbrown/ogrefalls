@@ -302,7 +302,7 @@ namespace OgreFalls.World
 
         // ------------------------------------------------------------------ what creatures hurl (Realtime.EnemyRanged)
 
-        void EnemyRanged(Enemy e, Vector2 you)
+        void EnemyRanged(Enemy e, Vector2 you, Vector2? aim = null, bool quiet = false)
         {
             var (kind, what) = e.Def.Key switch
             {
@@ -323,9 +323,10 @@ namespace OgreFalls.World
                 "morvanna" => ("fireball", "a ball of witch-fire"),
                 _ => ("fireball", "a ball of fire"),
             };
-            Tell($"The {e.Name} hurls {what}!");
+            if (!quiet) Tell($"The {e.Name} hurls {what}!");
             var from = FootOf(e) + Vector3.up * 0.6f;
-            var to = GameSpace.ToUnity(you, shape.WalkHeight(you.x, you.y) + 0.45f);
+            var at = aim ?? you;
+            var to = GameSpace.ToUnity(at, shape.WalkHeight(you.x, you.y) + 0.45f);
             bool boulder = kind == "boulder";
             var s = Launch(kind, boulder ? 0.5f : 0.4f, from, to, boulder ? 7f : 9f, 11f, true);
             s.OnYou = () =>
@@ -333,12 +334,7 @@ namespace OgreFalls.World
                 if (Me == null || Me.Dead) return;
                 Flash(s.Pos, new Color(1f, 0.6f, 0.3f), 0.35f);
                 int dmg = Fighter.Damage(e.Atk - 2, Me.Defense / 2, rng);
-                Me.Hp -= dmg;
-                YouHurtAt = time;
-                Float(you, 1.05f, "-" + dmg, Hurt);
-                if (Me.Hp > 0) return;
-                Me.Hp = 0;
-                Slain?.Invoke(e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}");
+                HurtYou(e, you, dmg);
             };
             if (!boulder) s.OnSurface = p => Flash(p, new Color(1f, 0.6f, 0.3f), 0.25f);
         }

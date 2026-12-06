@@ -149,6 +149,8 @@ namespace OgreFalls.World
             life = new Inhabitants(world, m, shape, Say);
             life.Me = Me;
             life.Slain = Slain;
+            life.ShowDialog = box.Show;
+            life.SaveNow = SaveGame;
             Say(m.Key == "world" ? "" : m.Name + ".");
         }
 
@@ -396,6 +398,7 @@ namespace OgreFalls.World
 
             figure.Root.transform.SetPositionAndRotation(GameSpace.ToUnity(pos, footY + jumpY), Quaternion.Euler(0f, yaw, 0f));
             figure.Animate(Vector2.Distance(pos, lastPos), dt, time - swingAt);
+            if (life != null) life.YouFacing = GameSpace.YawDir(yaw);
             life?.Update(dt, pos);
             figure.SetVisible(camDist > 0.5f);   // pulled right in, the view is through your eyes
             lastPos = pos;
@@ -787,7 +790,7 @@ namespace OgreFalls.World
         void Slain(string killer)
         {
             slainAt = time;
-            Say($"You were slain by {killer}.");
+            Say($"You were slain by {killer}" + (killer.EndsWith(".") || killer.EndsWith("\"") ? "" : "."));
         }
 
         /// <summary>

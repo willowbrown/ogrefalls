@@ -198,7 +198,7 @@ namespace OgreFalls.World
                         if (look && d <= (outdoors ? 6f : 7f) && map.LineOfSight(e.X, e.Z, yx, yz))
                         {
                             e.Awake = true;
-                            if (e.Has(Trait.Boss)) Tell($"The {e.Name} turns to face you!");
+                            if (e.Has(Trait.Boss)) BossSpiel(e);
                         }
                     }
                     else if (outdoors && d > 18f) e.Awake = false;
@@ -207,6 +207,7 @@ namespace OgreFalls.World
                 if (e.Awake && !e.Has(Trait.Still) && time >= e.FrozenUntil)   // a frost scroll holds it still
                 {
                     bool los = map.LineOfSight(e.X, e.Z, yx, yz);
+                    if (e.Has(Trait.Boss) && BossThink(e, dt, you, d, los)) { e.X = Mathf.RoundToInt(e.To.X); e.Z = Mathf.RoundToInt(e.To.Y); Show(f, you, dt); continue; }
                     float reach = 0.42f + e.Def.Size * 0.38f + 0.27f;
                     if (e.Has(Trait.Ranged) && los && d > 2f && d < 8.5f && e.RangedCd <= 0)
                     {
@@ -226,7 +227,7 @@ namespace OgreFalls.World
                             dir = new Vector2(dir.x * Mathf.Cos(wob) - dir.y * Mathf.Sin(wob), dir.x * Mathf.Sin(wob) + dir.y * Mathf.Cos(wob));
                         }
                         float speed = e.Has(Trait.Slow) ? 1.1f : e.Has(Trait.Fast) ? 3.1f : e.Has(Trait.Flying) ? 2.4f : 2.0f;
-                        if (e.Has(Trait.Boss)) speed *= 0.9f;
+                        if (e.Has(Trait.Boss)) speed *= 0.9f * BossHaste(e);
                         // A little space between foes, so a pack spreads out around you.
                         var push = Vector2.zero;
                         foreach (var o in foes)
@@ -242,7 +243,7 @@ namespace OgreFalls.World
                     }
                     else if (e.AtkCd <= 0)
                     {
-                        e.AtkCd = e.Has(Trait.Slow) ? 2f : 1.35f;
+                        e.AtkCd = (e.Has(Trait.Slow) ? 2f : 1.35f) / (e.Has(Trait.Boss) ? BossHaste(e) : 1f);
                         e.AttackAt = time;
                         if (Me != null && !Me.Dead) StrikeYou(e, you);
                     }
@@ -432,6 +433,7 @@ namespace OgreFalls.World
             e.Awake = true;
             double miss = Mathf.Min(0.4f, 0.08f + Mathf.Max(0, e.Level - Me.Level) * 0.03f);
             if (rng.NextDouble() < miss) { Float(V(e.To), LabelHeight(e), "miss", Grey); return; }
+            if (e.Def.Key == "banditlord" && e.Phase >= 1 && rng.NextDouble() < 0.25) { Float(V(e.To), LabelHeight(e), "parry", Grey); say("The Bandit Lord parries your blow!"); return; }
             int dmg = Fighter.Damage(Me.Attack, e.Armor, rng);
             bool crit = rng.NextDouble() < 0.1;
             if (crit) dmg *= 2;
@@ -447,6 +449,7 @@ namespace OgreFalls.World
             e.Hp -= dmg;
             e.Hurt = 0.3f;
             Float(V(e.To), LabelHeight(e), dmg.ToString(), c);
+            if (e.Hp > 0) BossHurt(e);
             if (e.Hp <= 0) Kill(f);
         }
 
@@ -471,9 +474,10 @@ namespace OgreFalls.World
             if (e.Has(Trait.Boss))
             {
                 Me.Flags.Add("slain:" + e.Def.Key);   // saved the next time you rest
-                told += $" With the {e.Name} dead, {map.Place?.Name ?? "this place"} falls quiet.";
+                if (!BossReward(e)) told += $" With the {e.Name} dead, {map.Place?.Name ?? "this place"} falls quiet.";
             }
             say(level != null ? told + " " + level : told);
+            if (e.Def.Key == "firecrystal") BossReward(e);   // its own news, after the kill's
         }
 
         /// <summary>A creature's blow at you (GamePlay.EnemyAttack): it misses one time in ten.</summary>
@@ -481,13 +485,8 @@ namespace OgreFalls.World
         {
             if (rng.NextDouble() < 0.1) { Float(you, 1.05f, "miss", Grey); return; }
             int dmg = Fighter.Damage(e.Atk, Me.Defense, rng);
-            Me.Hp -= dmg;
-            YouHurtAt = time;
-            Float(you, 1.05f, "-" + dmg, Hurt);
             if (e.Def.Key == "wraithlord" && e.Hp < e.MaxHp) e.Hp = Mathf.Min(e.MaxHp, e.Hp + Mathf.Max(1, dmg / 2));   // LifeDrain
-            if (Me.Hp > 0) return;
-            Me.Hp = 0;
-            Slain?.Invoke(e.Has(Trait.Boss) ? $"the {e.Name}" : $"a {e.Name}");
+            HurtYou(e, you, dmg);
         }
 
         // ------------------------------------------------------------------ things lying about

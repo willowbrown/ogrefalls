@@ -187,7 +187,7 @@ square closer).
 
 Not yet:
 - No hiring, ferries or boats, quests or the guide; talking to them only shows a line.
-- Boss specials, ranged attacks and spells, Old Gnasher, traps, and the party following you.
+- Traps, Old Gnasher diving, and the party following you.
 
 ## Fighting (first pass, done)
 
@@ -214,8 +214,6 @@ blows took health off you. The health bar and floating numbers are drawn with `O
 capture, so they've only been checked by reading the code.
 
 Not yet:
-- Boss specials (`BossBrain`: phases, the Bandit Lord's parry, summons), Old Gnasher, and boss rewards (the seal,
-  Ember Keys, the chart, the ending).
 - Companions and quests counting kills.
 - Sounds for swings, hits and deaths, and enemies flinching or dying with an animation (they vanish).
 
@@ -284,7 +282,44 @@ Not yet:
 - No sounds; arrows and fireballs are plain shapes (an arrow is a thin stick, a fireball a glowing ball).
 - Aiming has no auto-aim: small creatures close by can be under the crosshair. Raise or lower it with the mouse
   or Page Up and Page Down.
-- Companions' shots, boss spells and summons (`BossBrain`), and the Scroll of Return (R).
+- Companions' shots and the Scroll of Return (R).
+
+## Bosses (first pass, done)
+
+`World/InhabitantsBosses.cs` ports `BossBrain.cs`, and `Core/BossScripts.cs` holds every boss's lines as they are in
+the raylib game.
+
+- **Speeches:** when a boss first sees you it speaks. The speech mentions the bosses you've already killed and speaks
+  to your class. Old Gnasher has no words, only a line about what it does.
+- **Phases:** at two thirds of its health a boss is furious: it says so, moves 20% faster and strikes faster. At a
+  third it is desperate and calls its helpers once (bandits, spiders, wraiths, ogres and so on). They appear around
+  it, already awake. On the Isles they are as strong as the rest of the map. When you fall to a boss, it has a last
+  word.
+- **Specials:**
+  - The Spider Queen sprays a fan of venom (3 globs, 5 when desperate).
+  - The Bandit Lord lunges at you from a few squares off. Once furious, he parries a quarter of your blows.
+  - The Wraith Lord, once furious, vanishes and appears just behind you. He still heals from the blows he lands.
+  - The Ogre King and Jarl Hrimfang raise a club or axe with a warning, then slam it down 0.9 s later. Step back
+    or take a heavy hit.
+- **Rewards:** these show in a box.
+  - The Bandit Lord: the Captain's Seal (flag `seal`).
+  - Hrimfang, the Cinder Queen and Old Gnasher: an Ember Key each (`emberkey:ice/fire/sea`). The box counts which
+    key it is.
+  - The Ogre King: the sea chart (`chart`). The game saves, and a box tells the victory.
+  - Morvanna: "The Isles are free". The game saves.
+  - Breaking the last fire crystal halves Morvanna's armour.
+  - Other bosses: "With the X dead, this place falls quiet."
+- **Play test:** steps 60–62 put a Bandit Lord a few squares from you. The test checks that he speaks, turns furious
+  at two thirds and desperate at a third (2 bandits came), then kills him. It then checks that the Captain's Seal
+  flag is set and its box is open.
+
+Not yet:
+- The Cinder Queen's burning ground, Old Gnasher's diving and Morvanna's titan fists and crystal shield. These three
+  fight as plain bosses with phases, speeches and helpers.
+- The raylib victory screen after the Ogre King, and the closing story after Morvanna. A box stands in for each.
+- What the rewards open: the ferry east (the seal), sailing to the Isles (the chart) and the Titan's Forge door (the
+  keys). The flags are set and saved, but nothing reads them yet.
+- Only the Bandit Lord is tested. The slams, venom fan and blink are ported but no test covers them.
 
 ### Look: still to do
 
@@ -301,7 +336,7 @@ Not yet:
 2. **Player:** the first pass is done (above). Still to do: aiming (`GameAim`'s shot ray), held weapons, the
    Controller page for remapping buttons, and window and fullscreen settings (`GameWindow`).
 3. **The `Game` class:** `Game.cs`, `GamePlay.cs` and `Realtime.cs` mix rules with raylib calls. Split the rules into
-   Core and keep a thin `MonoBehaviour` that drives them each frame. Then `BossBrain`, `Quests`, `Guide`,
+   Core and keep a thin `MonoBehaviour` that drives them each frame. Then `Quests`, `Guide`,
    `ShopTalk`, `GameBag`, `GameGoods`, `GameIsles`, `GameCinder`, `GameForge` and `GameGnasher` follow.
 4. **Characters:** the `.glb` models are in (`CharacterFigure`, `CharacterLooks`). Still to do: `Voxel` (the classic
    figures), and fighting moves beyond the one attack clip.
