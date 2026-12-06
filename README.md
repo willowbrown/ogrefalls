@@ -4,7 +4,7 @@
 
 A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 
-**Current version: 6.0** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
+**Current version: 6.0.1** · [Website](https://wilbrown.net/ogrefalls/) · [All releases](https://github.com/willowbrown/ogrefalls/releases)
 
 ## Download
 
@@ -15,6 +15,11 @@ A free 3D fantasy RPG for Windows and Mac. Play alone, or online with a friend.
 | **Mac, Intel** | [OgreFalls-macOS-Intel.tar.gz](https://github.com/willowbrown/ogrefalls/releases/latest/download/OgreFalls-macOS-Intel.tar.gz) (39 MB) |
 
 These links always give you the newest version.
+
+## New in 6.0.1: don't lose your victory
+
+- Your win is saved the moment the Ogre King (or the Ember Witch) falls, so quitting at the victory screen no longer loses it, or the sea chart to the Isles.
+- Esc no longer quits from the victory screen. Press **C** to sail on, or click Quit.
 
 ## New in 6.0: The Shattered Isles
 
