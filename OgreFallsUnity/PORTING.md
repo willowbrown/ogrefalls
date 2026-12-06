@@ -186,8 +186,7 @@ something in the dungeon (it must be picked up), and stands in a creature's sigh
 square closer).
 
 Not yet:
-- No bag: gear you find isn't kept, and your save isn't written.
-- No shops, inn rest, hiring, ferries or boats, quests or the guide; talking only shows a line.
+- No hiring, ferries or boats, quests or the guide; talking to them only shows a line.
 - Boss specials, ranged attacks and spells, Old Gnasher, traps, and the party following you.
 
 ## Fighting (first pass, done)
@@ -218,8 +217,42 @@ Not yet:
 - Bows, spells and scrolls (an archer swings a knife for now), class abilities, and ranged attacks by creatures.
 - Boss specials (`BossBrain`: phases, the Bandit Lord's parry, summons), Old Gnasher, and boss rewards (the seal,
   Ember Keys, the chart, the ending).
-- Companions, quests counting kills, the bag and gear (only your gear's bonuses from the save are used), saving.
+- Companions and quests counting kills.
 - Sounds for swings, hits and deaths, and enemies flinching or dying with an animation (they vanish).
+
+## Saving, the bag and shops (first pass, done)
+
+`Fighter` now holds everything your save holds: health and level, gold, potions, elixirs and scrolls, arrows and the
+bow, the lantern, the Scroll of Return, what you wear (`Gear`), your bag of spare gear and the bags strapped to it,
+and your flags. What isn't ported yet (companions, food and gems, quests, shop memories) is kept as the save had it
+and written back unchanged.
+
+- **Saving:** resting at an inn writes `save.json` (`Fighter.ToSave`, as `Game.SaveGame`): you, where you stand,
+  your flags (bosses slain), and every map's changes (`GameMaps.Deltas`: opened doors, things picked up). It's the
+  same file the raylib game uses, so either version can carry on from the other's save. A new game (no save, or a
+  world other than the save's, from N) starts a fresh save, which the first rest writes over the old one, as in the
+  raylib game.
+- **The inn:** E on the innkeeper. A room costs 10 gold (30 in the east) plus a little per companion; resting heals
+  you and your companions, binds your Scroll of Return to the inn (and gives you one if you've lost it) and saves.
+- **Shops:** E on a shopkeeper or priest lists the stock (`Shops.Stock`) at list price. Weapons, armour and shields
+  go into the bag and you may put them on at once; potions, scrolls, arrows, the bow, the lantern, bags, rings and
+  amulets, and the temple's healing work as in `GamePlay.Buy`, with the same bag-space rules (20 to a slot). "Sell to
+  the merchant" buys anything you carry for half its value.
+- **The bag:** B (or the controller's Select/View) shows what you wear, your supplies, gold, quiver and bags, and the
+  spare gear: pick a piece to equip or drop it, or take off what you wear.
+- **Menus** (`Dialog`, `DialogBox`): a box in the middle of the screen; choose with 1-9 and 0, a click, the arrow
+  keys and Enter, or the controller's d-pad and south button; Esc or east closes. The game stands still meanwhile.
+
+**Checks:** the play test turns saving off (`Storage.Off`, so your real save is never touched) and counts writes. It
+rests at an inn (healed, charged, one save written), checks that the save would read back the same through JSON,
+buys a potion at a general store, and opens the bag with B.
+
+Not yet:
+- Haggling, loyal-customer discounts and the keepers' chatter (`ShopTalk.cs`); the Blessing of Valor (not offered).
+- Food and gems (`GameGoods.cs`): they're kept and shown in the bag, but you can't eat, buy or sell them.
+- The Scroll of Return can't be read yet, and the bag is a list, not the raylib game's grid of icons.
+- Loading from a menu: the game loads your save when it starts, as before; dying still wakes you at the world's
+  start rather than loading your last save.
 
 ### Look: still to do
 

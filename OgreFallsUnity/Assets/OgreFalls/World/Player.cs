@@ -54,6 +54,11 @@ namespace OgreFalls.World
         /// <summary>You in a fight: health, level, gold and potions (read from your save; nothing is written back yet).</summary>
         internal Fighter Me { get; private set; }
         public bool IsDead => Me != null && Me.Dead;
+        readonly DialogBox box = new DialogBox();
+        Trade trade;
+        /// <summary>The menu on screen (the inn, a shop, the bag), or null.</summary>
+        internal Dialog OpenDialog => box.Open;
+        internal void ChooseOption(int i) => box.Choose(i);
 
         public Vector2 GamePosition => pos;
         public float Yaw => yaw;
@@ -89,7 +94,11 @@ namespace OgreFalls.World
             fade = 0f;
             SaveData save = world.Maps.Save;
             cls = save != null ? save.PlayerClass : defaultClass;
-            Me = save != null ? Fighter.From(save) : Fighter.New(cls);
+            Me = save != null ? Fighter.From(save) : Fighter.New(cls, world.BuiltSeed);
+            world.Maps.Adopt(Me.Data);
+            world.Maps.LiveFlags = Me.Flags;
+            trade = new Trade(Me, () => map, Say, box.Show, SaveGame);
+            box.Close();
             slainAt = -10f;
 
             figure?.Destroy();
@@ -251,7 +260,7 @@ namespace OgreFalls.World
         void UseInFront()
         {
             var who = life?.PersonNear(pos, 1.6f);
-            if (who != null) { Say(Inhabitants.Talk(who, map)); return; }
+            if (who != null) { if (!trade.Talk(who)) Say(Inhabitants.Talk(who, map)); return; }
             var f = GameSpace.YawDir(yaw);
             for (float d = 0.5f; d <= 1.2f; d += 0.1f)
             {
@@ -269,6 +278,7 @@ namespace OgreFalls.World
         {
             var who = life?.PersonNear(pos, reach);
             if (who == null) return null;
+            if (trade.Talk(who)) return box.Open?.Title;   // the innkeeper or a shopkeeper: their menu opens
             string s = Inhabitants.Talk(who, map);
             Say(s);
             return s;
@@ -338,9 +348,12 @@ namespace OgreFalls.World
             if (kb != null && kb.f12Key.wasPressedThisFrame) Screenshot();
             if (flying) { figure?.Animate(0f, dt); return; }
 
+            bool menu = box.Input(kb, pad);
             UpdateMouseLock(kb, mouse);
+            if (box.Open != null) SetCursor(false);
             UpdateFade(dt);
-            if (!Travelling)
+            if (menu || box.Open != null) { }
+            else if (!Travelling)
             {
                 HandleMouse(mouse);
                 TurnKeys(kb, pad, dt);
@@ -355,6 +368,8 @@ namespace OgreFalls.World
                     if (attack) Attack();
                     bool drink = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
                     if (drink) Drink();
+                    bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
+                    if (bag) trade.Bag();
                 }
                 else if (time - slainAt > 4f) WakeUp();
             }
@@ -423,7 +438,7 @@ namespace OgreFalls.World
         {
             if (kb != null && kb.tabKey.wasPressedThisFrame) cursorFree = !cursorFree;
             if (kb != null && kb.escapeKey.wasPressedThisFrame) cursorFree = true;
-            if (cursorFree && mouse != null && mouse.leftButton.wasPressedThisFrame && Application.isFocused) cursorFree = false;
+            if (cursorFree && box.Open == null && mouse != null && mouse.leftButton.wasPressedThisFrame && Application.isFocused) cursorFree = false;
             bool look = Application.isFocused && (!cursorFree || (mouse != null && mouse.rightButton.isPressed));
             SetCursor(look);
         }
@@ -669,6 +684,25 @@ namespace OgreFalls.World
             return life.Swing(pos, GameSpace.YawDir(yaw), BodyRadius);
         }
 
+        /// <summary>
+        /// Writes your save (Game.SaveGame): you, what you carry, where you stand and what changed on every map. The
+        /// same save.json the raylib game reads, so either version can carry on from it.
+        /// </summary>
+        bool SaveGame() => Storage.Save(MakeSave());
+
+        /// <summary>What a save written now would hold (for SaveGame, and the tests).</summary>
+        internal SaveData MakeSave()
+        {
+            var f = GameSpace.YawDir(yaw);
+            int dir = 0; float best = -2f;
+            for (int k = 0; k < 4; k++)
+            {
+                float d = f.x * Dirs.DX[k] + f.y * Dirs.DZ[k];
+                if (d > best) { best = d; dir = k; }
+            }
+            return Me.ToSave(world.BuiltSeed, map.Key, tileX, tileZ, dir, world.Maps.Deltas());
+        }
+
         void Drink()
         {
             string s = Me.DrinkPotion(out int healed);
@@ -731,7 +765,8 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · F potion · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · F potion · B bag · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+            box.Draw(style.fontSize);
             if (fade > 0f)
             {
                 GUI.color = new Color(0, 0, 0, fade);

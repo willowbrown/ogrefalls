@@ -11,7 +11,7 @@ namespace OgreFalls.World
     {
         public readonly GameMap World;
         readonly int seed;
-        readonly SaveData save;
+        SaveData save;
         readonly Dictionary<string, GameMap> cache = new Dictionary<string, GameMap>();
 
         public GameMaps(GameMap world, int seed, SaveData save)
@@ -24,6 +24,24 @@ namespace OgreFalls.World
         }
 
         public SaveData Save => save;
+
+        /// <summary>Starts keeping a new save (a new game, or a world other than the save's) once you have one.</summary>
+        public void Adopt(SaveData s) { if (save == null) save = s; }
+
+        /// <summary>Your flags as they are now (bosses slain, recruits hired), for maps made from here on.</summary>
+        public ICollection<string> LiveFlags;
+
+        /// <summary>What has changed on every map, for saving: the save's own, then every map made since (SaveGame).</summary>
+        public Dictionary<string, MapDelta> Deltas()
+        {
+            var d = save?.Deltas != null ? new Dictionary<string, MapDelta>(save.Deltas) : new Dictionary<string, MapDelta>();
+            foreach (var m in cache.Values)
+            {
+                m.PackExplored();
+                d[m.Key] = m.Delta;
+            }
+            return d;
+        }
 
         /// <summary>The seed a map is made from (as GetMap).</summary>
         public int SeedOf(string key) => key == "world" ? seed : seed ^ Hashing.Fnv(key);
@@ -60,7 +78,7 @@ namespace OgreFalls.World
         {
             if (save?.Deltas != null && save.Deltas.TryGetValue(m.Key, out var d)) m.ApplyDelta(d);
             // As GetMap: bosses you have slain stay dead, and adventurers you hired have left the inn.
-            var flags = save?.Flags;
+            ICollection<string> flags = LiveFlags ?? save?.Flags;
             if (flags == null || flags.Count == 0) return;
             m.Enemies.RemoveAll(e => e.Has(Trait.Boss) && flags.Contains("slain:" + e.Def.Key));
             if (flags.Contains("slain:morvanna")) m.Enemies.RemoveAll(e => e.Def.Key == "firecrystal");

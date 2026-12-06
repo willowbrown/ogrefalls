@@ -459,7 +459,7 @@ namespace OgreFalls.World
             string told = $"The {e.Name} is slain! (+{gain} xp)";
             if (e.Has(Trait.Boss))
             {
-                world.Maps.Save?.Flags.Add("slain:" + e.Def.Key);   // kept for this run only: the save isn't written yet
+                Me.Flags.Add("slain:" + e.Def.Key);   // saved the next time you rest
                 told += $" With the {e.Name} dead, {map.Place?.Name ?? "this place"} falls quiet.";
             }
             say(level != null ? told + " " + level : told);

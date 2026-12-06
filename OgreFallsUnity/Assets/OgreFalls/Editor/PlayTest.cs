@@ -23,6 +23,7 @@ namespace OgreFalls.EditorTools
         {
             EditorSceneManager.OpenScene(SetupProject.ScenePath, OpenSceneMode.Single);
             SessionState.SetInt(SessionKey, 1);
+            Storage.Off = true;   // the test never writes over your real save
             EditorApplication.EnterPlaymode();
         }
 
@@ -52,6 +53,7 @@ namespace OgreFalls.EditorTools
 
             if (kb == null)
             {
+                Storage.Off = true;   // again: entering Play mode reloaded the scripts
                 var s = ScriptableObject.CreateInstance<InputSettings>();   // just for this run, not saved
                 s.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                 s.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;   // batch mode never has focus
@@ -131,10 +133,86 @@ namespace OgreFalls.EditorTools
                     said = player.TalkToNearest(2.5f);
                     Log($"in {map.Name}, beside {talkedTo ?? "nobody"} ({map.Npcs.Count} people here): talking gives {said ?? "nothing"}");
                     Shot("play-5a-talk");
+                    // The inn and the general store of this town: rest, then buy a potion and open the bag.
+                    innKey = storeKey = null;
+                    foreach (var b in map.Buildings)
+                    {
+                        string key = $"{map.Key}/b{b.Index}";
+                        if (!world.Maps.TryGet(key, out var inside)) continue;
+                        foreach (var n in inside.Npcs)
+                        {
+                            if (n.Role == NpcRole.Innkeeper && innKey == null) innKey = key;
+                            if (n.Role == NpcRole.Shopkeeper && n.Shop == BuildingKind.General && storeKey == null) storeKey = key;
+                        }
+                    }
+                    if (innKey == null || !player.TravelTo(innKey)) { Finish("no inn in " + map.Name, 3); return; }
+                    Goto(50);
+                    return;
+                case 50:
+                case 52:   // inside the inn, then the store: stand beside the keeper
+                    if (t < 1f) return;
+                    var keeper = map.Npcs.Find(n => n.Role == (step == 50 ? NpcRole.Innkeeper : NpcRole.Shopkeeper));
+                    if (keeper != null)
+                        for (int k = 0; k < 4; k++)
+                            if (map.Walkable(keeper.X + Dirs.DX[k], keeper.Z + Dirs.DZ[k]))
+                            {
+                                player.StandAt(keeper.X + Dirs.DX[k], keeper.Z + Dirs.DZ[k], (k + 2) % 4);
+                                break;
+                            }
+                    Next(Keys());
+                    return;
+                case 51:   // talk to the innkeeper and rest: the save is written (to nowhere: Storage.Off) and you're healed
+                {
+                    if (t < 0.3f) return;
+                    string title = player.TalkToNearest(2.5f);
+                    int writes = Storage.Writes, gold = player.Me.Gold;
+                    player.Me.Hp = Mathf.Max(1, player.Me.MaxHp / 2);
+                    if (player.OpenDialog != null) player.ChooseOption(0);   // "Rest the night"
+                    rested = Storage.Writes == writes + 1 && player.Me.Hp == player.Me.MaxHp && player.Me.Gold < gold;
+                    Log($"the inn ({title ?? "no menu"}): rested, gold {gold} -> {player.Me.Gold}, health {player.Me.Hp}/{player.Me.MaxHp}, saves written {Storage.Writes - writes}");
+                    // What would have been written: it must come back the same through JSON (as Storage.Load reads it).
+                    var made = player.MakeSave();
+                    var back = Newtonsoft.Json.JsonConvert.DeserializeObject<SaveData>(Newtonsoft.Json.JsonConvert.SerializeObject(made));
+                    roundTrip = back != null && back.Gold == made.Gold && back.MapKey == made.MapKey && back.Hp == made.Hp
+                        && back.Deltas.Count == made.Deltas.Count && back.Bag.Count == made.Bag.Count && back.Flags.Count == made.Flags.Count;
+                    Log($"the save: {made.MapKey} at ({made.X}, {made.Z}), {made.Deltas.Count} maps changed, {made.Flags.Count} flags; read back {(roundTrip ? "the same" : "DIFFERENT")}");
+                    Shot("play-5b-inn");
+                    if (storeKey == null || !player.TravelTo(storeKey)) { Finish("no general store", 3); return; }
+                    Goto(52);
+                    return;
+                }
+                case 53:   // the store: buy a healing potion
+                {
+                    if (t < 0.3f) return;
+                    string title = player.TalkToNearest(2.5f);
+                    int potions = player.Me.Potions, gold = player.Me.Gold;
+                    var d = player.OpenDialog;
+                    int pick = d == null ? -1 : d.Options.FindIndex(o => o.Label.StartsWith("Healing Potion"));
+                    if (pick >= 0) player.ChooseOption(pick);
+                    bought = player.Me.Potions == potions + 1 && player.Me.Gold < gold;
+                    Log($"the store ({title ?? "no menu"}): bought a potion: potions {potions} -> {player.Me.Potions}, gold {gold} -> {player.Me.Gold}");
+                    Shot("play-5c-shop");
+                    while (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);   // Leave
+                    Next(Keys(UnityEngine.InputSystem.Key.B));
+                    return;
+                }
+                case 54:   // B opens the bag
+                    if (t < 0.2f) return;
+                    Next(Keys());
+                    return;
+                case 55:
+                {
+                    if (t < 0.2f) return;
+                    var d = player.OpenDialog;
+                    bagOpened = d != null && d.Title.StartsWith("Bag");
+                    Log(d == null ? "B opened nothing" : $"B opened \"{d.Title}\": {string.Join(" | ", d.Lines)}");
+                    Shot("play-5d-bag");
+                    while (player.OpenDialog != null) player.ChooseOption(player.OpenDialog.Options.Count - 1);   // Close
                     var dungeon = world.Map.Places.Find(p => p.Kind == PlaceKind.Dungeon);
                     if (dungeon == null || !player.TravelTo(dungeon.Key + "/L1")) { Finish("no dungeon to go into", 3); return; }
                     Goto(6);
                     return;
+                }
                 case 6:   // in the dungeon, at the foot of the ladder
                     if (t < 1f) return;
                     int lit = 0;
@@ -271,7 +349,7 @@ namespace OgreFalls.EditorTools
                     bool out_ = player.MapKey == "world";
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed && rested && roundTrip && bought && bagOpened ? 0 : 2);
                     return;
             }
         }
@@ -282,6 +360,8 @@ namespace OgreFalls.EditorTools
         static Item item;
         static Enemy foe;
         static float foeStart;
+        static string innKey, storeKey;
+        static bool rested, bought, bagOpened, roundTrip;
         static int hpAtFoe, hpBefore, killsBefore, swings, landed;
         static float nextSwing;
         static bool killed, fightShot;
@@ -330,6 +410,7 @@ namespace OgreFalls.EditorTools
         {
             Log(why);
             EditorApplication.update -= Tick;
+            Storage.Off = false;
             SessionState.SetInt(SessionKey, 0);
             if (kb != null) InputSystem.RemoveDevice(kb);
             if (Application.isBatchMode) EditorApplication.Exit(code);
