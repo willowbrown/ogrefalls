@@ -214,7 +214,6 @@ blows took health off you. The health bar and floating numbers are drawn with `O
 capture, so they've only been checked by reading the code.
 
 Not yet:
-- Bows, spells and scrolls (an archer swings a knife for now), class abilities, and ranged attacks by creatures.
 - Boss specials (`BossBrain`: phases, the Bandit Lord's parry, summons), Old Gnasher, and boss rewards (the seal,
   Ember Keys, the chart, the ending).
 - Companions and quests counting kills.
@@ -253,6 +252,39 @@ Not yet:
 - The Scroll of Return can't be read yet, and the bag is a list, not the raylib game's grid of icons.
 - Loading from a menu: the game loads your save when it starts, as before; dying still wakes you at the world's
   start rather than loading your last save.
+
+## Bows, spells and scrolls (first pass, done)
+
+Shots fly (`InhabitantsShots`, as `Realtime.Fire` and `UpdateProjectiles`): each goes straight at its speed and
+stops at the first body or surface in its way (walls, the ground, a cave or dungeon roof). You aim with the
+crosshair: the camera's ray picks the first creature or surface within 30 (`AimPoint`, as `GameAim.CastAim`), and the
+shot leaves your chest for it.
+
+- **Arrows:** Z (or the controller's left shoulder; an archer's left click) with a bow and arrows, one every 0.5 s,
+  speed 16, range 14. Damage as `ArrowDamage`: an archer adds 6 + level + the bow's bonus.
+- **Fire scroll:** X. A fireball (speed 9) bursts on what it meets: 12 + 3 per level to it, half to anyone within
+  about a square of the burst.
+- **Thunder scroll:** C. Lightning on every foe within 7 squares that you can see: 10 + 3 per level.
+- **Frost scroll:** Q. Every foe in sight is frozen where it stands for 4 s (a boss 1.5 s) and takes 6 + level.
+- **Class abilities:** T (or the right shoulder). A mage's Firebolt (one a second; ignores armour; 8 + 3 per level +
+  twice the staff's bonus); a cleric's Heal (every 6 s; 12 + 3 per level + twice the mace's bonus); an archer shoots.
+  Warriors have none.
+- **G** drinks an elixir (all your health).
+- **Creatures that cast** (`Trait.Ranged`) hurl what the raylib game gives each (fire, dark bolts, venom, boulders,
+  ice) from 2 to 8.5 squares away every 3-4 s: attack − 2 against half your defence. Fireballs and bolts glow and
+  light what they pass; a burst of light shows where things land.
+
+**Checks:** after the sword fight the play test finds a second creature, holds it still and makes it hard to kill
+(for the test only), then shoots an arrow, reads a fire scroll and casts a Firebolt at it: each must hit, and the
+arrow and scroll must be used up.
+
+Not yet:
+- Not checked by the test: thunder and frost scrolls, a cleric's Heal, and creatures' shots at you (the code is
+  ported, but no test or screenshot covers them yet).
+- No sounds; arrows and fireballs are plain shapes (an arrow is a thin stick, a fireball a glowing ball).
+- Aiming has no auto-aim: small creatures close by can be under the crosshair. Raise or lower it with the mouse
+  or Page Up and Page Down.
+- Companions' shots, boss spells and summons (`BossBrain`), and the Scroll of Return (R).
 
 ### Look: still to do
 

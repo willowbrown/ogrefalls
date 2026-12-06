@@ -327,15 +327,75 @@ namespace OgreFalls.EditorTools
                     }
                     killed = foe == null || gone;
                     Log(foe == null ? "no foe to fight" : $"fought the {foe.Def.Key}: {swings} swings, {landed} in reach; it is {(gone ? "slain" : $"still alive with {foe.Hp} hp")}; your health {hpBefore} -> {player.Me.Hp}, kills {killsBefore} -> {player.Me.Kills}, level {player.Me.Level}, gold {player.Me.Gold}{(player.IsDead ? " (you fell)" : "")}");
-                    // Stand beside the ladder, facing it, and walk onto it: back out to the world.
-                    for (int k = 0; k < 4; k++)
-                        if (map.Walkable(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k]))
-                        {
-                            player.StandAt(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k], (k + 2) % 4);
-                            break;
-                        }
-                    Goto(10);
+                    Goto(41);
                     return;
+                case 45:   // the Firebolt lands
+                {
+                    if (t < 1.2f) return;
+                    bool hit = !map.Enemies.Contains(foe) || foe.Hp < foeHp;
+                    Log($"Firebolt at the {foe.Def.Key}: {(hit ? $"hit, {foeHp} -> {foe.Hp} hp" : "missed")}");
+                    Shot("play-6e-firebolt");
+                    ranged = rangedHits >= 2 && hit;
+                    GotoLadder(player, map);
+                    return;
+                }
+                case 41:   // a second creature, a few squares off and in sight: held still (as a frost scroll would), to be shot at
+                    foe = null;
+                    foreach (var e in map.Enemies)
+                    {
+                        for (int dx = -5; dx <= 5 && foe == null; dx++)
+                            for (int dz = -5; dz <= 5 && foe == null; dz++)
+                            {
+                                int x = e.X + dx, z = e.Z + dz;
+                                float d = Mathf.Sqrt(dx * dx + dz * dz);
+                                if (d < 2.5f || d > 4.5f || !map.Walkable(x, z) || map.Get(x, z) is Tile.StairsUp or Tile.StairsDown) continue;
+                                if (!map.LineOfSight(x, z, e.X, e.Z)) continue;
+                                player.StandAt(x, z, 0);
+                                foe = e;
+                            }
+                        if (foe != null) break;
+                    }
+                    if (foe != null) { foe.FrozenUntil = 1e9f; foe.Hp = foe.MaxHp = 100000; }   // test only: it stands and lasts
+                    Next(Keys());
+                    return;
+                case 42:
+                case 43:
+                case 44:   // an arrow, then a fire scroll, then a Firebolt, each aimed at its chest
+                {
+                    if (t < (step == 42 ? 0.6f : 1.2f)) return;
+                    if (foe == null) { ranged = true; Log("no second creature to shoot at"); GotoLadder(player, map); return; }
+                    bool alive = map.Enemies.Contains(foe);
+                    if (step > 42)
+                    {
+                        string what = step == 43 ? "arrow" : "fire scroll";
+                        bool hit = !alive || foe.Hp < foeHp;
+                        bool spent = step == 43 ? player.Me.Arrows == ammo - 1 : player.Me.FireScrolls == ammo - 1;
+                        Log($"{what} at the {foe.Def.Key}: {(hit ? (alive ? $"hit, {foeHp} -> {foe.Hp} hp" : "hit, slain") : "missed")}; {(spent ? "one used" : "NOT used")}");
+                        rangedHits += hit && spent ? 1 : 0;
+                        if (step == 43) Shot("play-6d-arrow");
+                    }
+                    if (!alive || step == 44)
+                    {
+                        if (alive && player.Me.Class == PartyClass.Mage)
+                        {
+                            int before = foe.Hp;
+                            player.Ability(life(player).ChestOf(foe));
+                            foeHp = before;
+                            Goto(45);
+                            return;
+                        }
+                        ranged = rangedHits >= 2;
+                        GotoLadder(player, map);
+                        return;
+                    }
+                    var chest = life(player).ChestOf(foe);
+                    player.FaceTowards(new Vector2(foe.To.X, foe.To.Y));
+                    foeHp = foe.Hp;
+                    if (step == 42) { ammo = player.Me.Arrows; player.Shoot("arrow", chest); }
+                    else { ammo = player.Me.FireScrolls; player.Shoot("fire", chest); }
+                    Next(Keys());
+                    return;
+                }
                 case 10:
                     if (t < 0.5f) return;
                     Next(Keys(UnityEngine.InputSystem.Key.W));
@@ -349,7 +409,7 @@ namespace OgreFalls.EditorTools
                     bool out_ = player.MapKey == "world";
                     Log($"climbed the ladder: now on {player.MapKey} at {pos}");
                     Shot("play-7-out");
-                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed && rested && roundTrip && bought && bagOpened ? 0 : 2);
+                    Finish($"done: door {doorOpened}, talked {said != null}, picked up {picked}, foe came {approached}, killed it {killed}, shot it {ranged}, rested {rested}, save reads back {roundTrip}, bought {bought}, bag {bagOpened}, out {out_}, frames off the walkable squares {offTiles}", offTiles == 0 && doorOpened && out_ && said != null && picked && approached && killed && ranged && rested && roundTrip && bought && bagOpened ? 0 : 2);
                     return;
             }
         }
@@ -360,6 +420,8 @@ namespace OgreFalls.EditorTools
         static Item item;
         static Enemy foe;
         static float foeStart;
+        static int foeHp, ammo, rangedHits;
+        static bool ranged;
         static string innKey, storeKey;
         static bool rested, bought, bagOpened, roundTrip;
         static int hpAtFoe, hpBefore, killsBefore, swings, landed;
@@ -370,6 +432,20 @@ namespace OgreFalls.EditorTools
         {
             for (int k = 0; k < 4; k++) if (Dirs.DX[k] == dx && Dirs.DZ[k] == dz) return k;
             return 0;
+        }
+
+        static Inhabitants life(Player p) => p.Life;
+
+        /// <summary>Stand beside the ladder, facing it, then walk onto it: back out to the world (steps 10-12).</summary>
+        static void GotoLadder(Player player, GameMap map)
+        {
+            for (int k = 0; k < 4; k++)
+                if (map.Walkable(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k]))
+                {
+                    player.StandAt(map.UpX + Dirs.DX[k], map.UpZ + Dirs.DZ[k], (k + 2) % 4);
+                    break;
+                }
+            Goto(10);
         }
 
         static void Goto(int s)

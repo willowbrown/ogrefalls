@@ -35,6 +35,7 @@ namespace OgreFalls.World
         MapShape shape;
         int builtSeen = -1;
         Inhabitants life;              // the people, things and creatures of the map you are on
+        internal Inhabitants Life => life;
         System.Action travel;           // a trip to another map, made while the screen is black
         float fade;                     // 0 clear .. 1 black
         bool fadingOut;
@@ -365,11 +366,22 @@ namespace OgreFalls.World
                     if (use && !Travelling) UseInFront();
                     bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && !cursorFree && !mouse.rightButton.isPressed)
                         || (pad != null && (pad.buttonWest.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame));
-                    if (attack) Attack();
+                    if (attack) { if (Me.Class == PartyClass.Archer && Me.HasBow && Me.Arrows > 0) Shoot("arrow"); else Attack(); }
                     bool drink = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
                     if (drink) Drink();
                     bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
                     if (bag) trade.Bag();
+                    if (kb != null)
+                    {
+                        if (kb.zKey.wasPressedThisFrame) Shoot("arrow");
+                        if (kb.xKey.wasPressedThisFrame) Shoot("fire");
+                        if (kb.cKey.wasPressedThisFrame) Say(life?.CastThunder(pos));
+                        if (kb.qKey.wasPressedThisFrame) Say(life?.CastFrost(pos));
+                        if (kb.tKey.wasPressedThisFrame) Ability();
+                        if (kb.gKey.wasPressedThisFrame) Say(Me.DrinkElixir());
+                    }
+                    if (pad != null && pad.rightShoulder.wasPressedThisFrame) Ability();
+                    if (pad != null && pad.leftShoulder.wasPressedThisFrame) Shoot("arrow");
                 }
                 else if (time - slainAt > 4f) WakeUp();
             }
@@ -663,6 +675,69 @@ namespace OgreFalls.World
 
         // ------------------------------------------------------------------ fighting (GamePlay.cs, Realtime.PrimaryAttack)
 
+        float shotReady, boltReady, healReady;
+        const float BowCooldown = 0.5f, FireboltCooldown = 1f, HealCooldown = 6f;
+
+        /// <summary>Your chest, a little ahead and to the right: where your shots leave from (Realtime.ShooterPos).</summary>
+        Vector3 ShooterPos()
+        {
+            var f = GameSpace.YawDir(yaw);
+            var fwd = GameSpace.ToUnity(f, 0f);
+            var right = Vector3.Cross(Vector3.up, fwd).normalized;
+            return GameSpace.ToUnity(pos, footY + 0.55f) + fwd * 0.3f + right * 0.1f;
+        }
+
+        /// <summary>Where the crosshair points: the first creature or surface along the camera's ray.</summary>
+        Vector3 Crosshair() => life.AimPoint(cam.transform.position, cam.transform.forward, 30f);
+
+        /// <summary>An arrow (Z) or a fire scroll (X), at the crosshair or at <paramref name="at"/>.</summary>
+        internal void Shoot(string what, Vector3? at = null)
+        {
+            if (life == null || IsDead) return;
+            var target = at ?? Crosshair();
+            if (what == "arrow")
+            {
+                if (time < shotReady) return;
+                shotReady = time + BowCooldown;
+                string s = life.ShootArrow(ShooterPos(), target);
+                if (s != null) { Say(s); shotReady = time + 1f; }
+                else swingAt = time;
+            }
+            else
+            {
+                Say(life.CastFire(ShooterPos(), target));
+                swingAt = time;
+            }
+        }
+
+        /// <summary>
+        /// Your class's ability (T): a mage's Firebolt (one a second), a cleric's Heal (every 6 s), an archer's arrow.
+        /// Warriors have none.
+        /// </summary>
+        internal void Ability(Vector3? at = null)
+        {
+            if (life == null || IsDead) return;
+            switch (Me.Class)
+            {
+                case PartyClass.Warrior: Say("Warriors have no spells. Left click to swing at a foe."); return;
+                case PartyClass.Archer: Shoot("arrow", at); return;
+                case PartyClass.Mage:
+                    if (time < boltReady) return;
+                    boltReady = time + FireboltCooldown;
+                    swingAt = time;
+                    life.Firebolt(ShooterPos(), at ?? Crosshair());
+                    return;
+                case PartyClass.Cleric:
+                    if (time < healReady) { Say($"Heal will be ready in {Mathf.CeilToInt(healReady - time)} s."); return; }
+                    if (Me.Hp == Me.MaxHp) { Say("No one needs healing."); return; }
+                    int heal = Mathf.Min(Me.MaxHp - Me.Hp, 12 + Me.Level * 3 + Me.MyGear.WeaponBonus * 2);
+                    Me.Hp += heal;
+                    healReady = time + HealCooldown;
+                    Say($"Healing light restores {heal} health.");
+                    return;
+            }
+        }
+
         /// <summary>A swing at what's in front of you, at most one every 0.6 s.</summary>
         void Attack()
         {
@@ -730,6 +805,7 @@ namespace OgreFalls.World
 
         void Say(string text)
         {
+            if (text == null) return;
             message = text;
             messageUntil = time + Mathf.Clamp(text.Length * 0.06f, 5f, 9f);
         }
@@ -765,7 +841,7 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · F potion · B bag · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
             box.Draw(style.fontSize);
             if (fade > 0f)
             {
@@ -794,8 +870,8 @@ namespace OgreFalls.World
             GUI.DrawTexture(new Rect(bar.x + 2, bar.y + 2, (bar.width - 4) * Mathf.Clamp01(Me.Hp / (float)Me.MaxHp), bar.height - 4), Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.Label(new Rect(bar.x + s * 0.4f, bar.y, bar.width, bar.height), $"{Me.Hp} / {Me.MaxHp}", hudStyle);
-            GUI.Label(new Rect(bar.x, bar.yMax + s * 0.2f, s * 40f, s * 1.4f),
-                $"Level {Me.Level}   XP {Me.Xp}/{Me.XpNext}   Gold {Me.Gold}   Potions {Me.Potions} (F)", hudStyle);
+            GUI.Label(new Rect(bar.x, bar.yMax + s * 0.2f, s * 70f, s * 1.4f),
+                $"Level {Me.Level}   XP {Me.Xp}/{Me.XpNext}   Gold {Me.Gold}   Potions {Me.Potions} (F)   Arrows {Me.Arrows} (Z)   Scrolls: fire {Me.FireScrolls} (X), thunder {Me.ThunderScrolls} (C)", hudStyle);
 
             if (life != null)
             {

@@ -13,7 +13,7 @@ namespace OgreFalls.World
     /// (Realtime.UpdateEnemies), at the same speeds. You fight them with the rules of GamePlay.cs (Swing, StrikeYou, Kill):
     /// they miss, hit, die, drop gold and give you experience.
     /// </summary>
-    sealed class Inhabitants
+    sealed partial class Inhabitants
     {
         sealed class Person { public Npc N; public CharacterFigure Fig; public GameObject Stand; public float Yaw; public bool Turned; public Vector2 Last; }
         sealed class Foe { public Enemy E; public CharacterFigure Fig; public GameObject Stand; public float Yaw; public bool Turned; public Vector2 Last; public int Seed; }
@@ -119,6 +119,7 @@ namespace OgreFalls.World
             UpdatePeople(dt, you);
             UpdateFoes(dt, you);
             UpdateThings(you);
+            UpdateShots(dt, you);
         }
 
         void UpdatePeople(float dt, Vector2 you)
@@ -203,7 +204,7 @@ namespace OgreFalls.World
                     else if (outdoors && d > 18f) e.Awake = false;
                 }
 
-                if (e.Awake && !e.Has(Trait.Still))
+                if (e.Awake && !e.Has(Trait.Still) && time >= e.FrozenUntil)   // a frost scroll holds it still
                 {
                     bool los = map.LineOfSight(e.X, e.Z, yx, yz);
                     float reach = 0.42f + e.Def.Size * 0.38f + 0.27f;
@@ -211,6 +212,7 @@ namespace OgreFalls.World
                     {
                         e.RangedCd = 3f + (float)rng.NextDouble();
                         e.AttackAt = time;
+                        if (Me != null && !Me.Dead) EnemyRanged(e, you);
                     }
                     if (d > reach * 0.95f)
                     {
@@ -433,9 +435,18 @@ namespace OgreFalls.World
             int dmg = Fighter.Damage(Me.Attack, e.Armor, rng);
             bool crit = rng.NextDouble() < 0.1;
             if (crit) dmg *= 2;
+            HurtFoe(f, dmg, crit ? Gold : Color.white);
+        }
+
+        /// <summary>A blow, arrow or spell lands (GamePlay.HurtEnemy).</summary>
+        void HurtFoe(Foe f, int dmg, Color c)
+        {
+            var e = f.E;
+            if (!foes.Contains(f)) return;
+            e.Awake = true;
             e.Hp -= dmg;
             e.Hurt = 0.3f;
-            Float(V(e.To), LabelHeight(e), dmg.ToString(), crit ? Gold : Color.white);
+            Float(V(e.To), LabelHeight(e), dmg.ToString(), c);
             if (e.Hp <= 0) Kill(f);
         }
 
