@@ -1,11 +1,11 @@
 # Ogre Falls: the Unity port
 
-The raylib version in `../OgreFalls` is still the shipping game (6.0.1). This folder is the Unity 6.3 LTS (URP) version,
+The raylib version in `../OgreFalls` is still the shipping game (6.0.1). This folder is the Unity 6.6 (URP) version,
 built up piece by piece next to it. Nothing here changes the raylib game.
 
 ## Opening it
 
-1. Install **Unity Hub**, then **Unity 6000.3.4f1** (6.3 LTS) with the **Windows Build Support** and **Mac Build
+1. Install **Unity Hub**, then **Unity 6000.6.12f1** (6.6) with the **Windows Build Support** and **Mac Build
    Support (Mono)** modules.
 2. In Unity Hub: **Add › Add project from disk** and pick this `OgreFallsUnity` folder.
 3. The first open takes a few minutes (packages download, models import). `SetupProject.cs` then makes the URP
