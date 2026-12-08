@@ -124,8 +124,25 @@ namespace OgreFalls.World
             UpdateThings(you);
             UpdateShots(dt, you);
             UpdateParty(dt, you);
-            if (!Puppet) { EnsureGnasher(); UpdateBurns(dt, you); UpdateFists(you); }
+            if (!Puppet) { EnsureGnasher(); UpdateBurns(dt, you); UpdateFists(you); Restock(dt, you); }
             UpdateFalls(dt);
+        }
+
+        float restockClock;
+
+        /// <summary>
+        /// Out in the wilds, a new creature wanders in every 15 seconds (up to 70 on the map), at least 14 tiles from you, as in
+        /// the raylib game (Realtime.TickTurn). Without it the wilds empty out and the "slay creatures" quests can't be finished.
+        /// </summary>
+        void Restock(float dt, Vector2 you)
+        {
+            if (map.Key != "world" || (restockClock += dt) < 15f) return;
+            restockClock = 0f;
+            if (map.Enemies.Count >= 70) return;
+            int before = map.Enemies.Count;
+            WorldGen.SpawnWild(map, rng, Mathf.RoundToInt(you.x), Mathf.RoundToInt(you.y), 14);
+            for (int i = before; i < map.Enemies.Count; i++)
+                foes.Add(new Foe { E = map.Enemies[i], Seed = i * 7 + map.Enemies[i].X * 3 });
         }
 
         void UpdatePeople(float dt, Vector2 you)
