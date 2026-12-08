@@ -19,7 +19,7 @@ namespace OgreFalls.World
         Texture2D tex;
         GameMap texFor;
         bool dirty;
-        GUIStyle label, arrow;
+        GUIStyle label, arrow, islet;
 
         public void Cycle() => Mode = (Mode + 1) % 3;
         public void Zoom(int steps) { int s = Mode == 2 ? 1 : 0; zoom[s] = Mathf.Clamp(zoom[s] + steps, 0, Zooms.Length - 1); }
@@ -177,6 +177,26 @@ namespace OgreFalls.World
                     GUI.Label(new Rect(lx + 1, ly + 1, 300, label.fontSize * 1.5f), p.Name, label);
                     label.normal.textColor = p.Kind == PlaceKind.Town ? Color.white : new Color(1f, 0.6f, 0.2f);
                     GUI.Label(new Rect(lx, ly, 300, label.fontSize * 1.5f), p.Name, label);
+                }
+            }
+
+            // On the big map of the Shattered Isles, each island's name hangs above it, so you can tell where to sail for a task.
+            if (big && world && xs == WorldGen.MainW)
+            {
+                islet ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                islet.fontSize = Mathf.RoundToInt(18 * scale);
+                float h = islet.fontSize * 1.5f;
+                foreach (var (name, ix, iz, half) in WorldGen.IsleLabels)
+                {
+                    float cx = wx + (ix + 0.5f - camX) * cs;
+                    float ly = Mathf.Clamp(wy + (iz - half - 1.5f - camZ) * cs - h, wy, wy + vh - h);
+                    if (cx < wx + 60 || cx > wx + vw - 60) continue;
+                    var r = new Rect(cx - 150, ly, 300, h);
+                    islet.normal.textColor = new Color(0, 0, 0, 0.9f);
+                    GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), name, islet);
+                    GUI.Label(new Rect(r.x - 1, r.y + 1, r.width, r.height), name, islet);
+                    islet.normal.textColor = new Color(1f, 0.9f, 0.55f);
+                    GUI.Label(r, name, islet);
                 }
             }
 

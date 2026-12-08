@@ -39,6 +39,9 @@ namespace OgreFalls
 
         public static string IsleName(int island) => Isles[island].Name;
 
+        /// <summary>Each island's name, the middle of it, and its half-height in tiles (for naming them on the big map).</summary>
+        public static IEnumerable<(string Name, float X, float Z, float HalfDepth)> IsleLabels => Isles.Select(i => (i.Name, i.Cx, i.Cz, i.Rz));
+
         static void AddIsles(GameMap m, int seed)
         {
             // Widen the world: the old lands stay where they are, with open sea to the east.
