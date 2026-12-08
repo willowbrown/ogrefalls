@@ -241,23 +241,34 @@ namespace OgreFalls.World
         void EquipMenu(GearItem item, Action back, string backLabel = "Back", Action drop = null)
         {
             var d = new Dialog { Title = item.Name, Lines = { $"{item.Label}.   A merchant would pay {item.SellPrice} gold for it." } };
+            // Everyone in your party whose class can use it, you first, with what they wear now (a friend in co-op keeps their own gear).
+            bool any = false;
             if (item.UsableBy(me.Class))
-                d.Options.Add(($"Equip it (now: {me.MyGear.Get(item.Slot)?.Short ?? "nothing"})", () => { Equip(item); back(); }));
-            else d.Lines.Add($"A {me.Class.ToString().ToLowerInvariant()} can't use this. You could sell it to a merchant.");
+            {
+                any = true;
+                d.Options.Add(($"Equip on you (now: {me.MyGear.Get(item.Slot)?.Short ?? "nothing"})", () => { Equip(item); back(); }));
+            }
+            foreach (var c in Mates.Where(c => !c.Remote && item.UsableBy(c.Class)))
+            {
+                any = true;
+                var who = c;
+                d.Options.Add(($"Equip on {who.Name} the {who.Class} (now: {who.Kit.Get(item.Slot)?.Short ?? "nothing"})", () => { Equip(item, who); back(); }));
+            }
+            if (!any) d.Lines.Add("No one in your party can use this. You could sell it to a merchant.");
             if (drop != null) d.Options.Add(("Drop it", drop));
             d.Options.Add((backLabel, back));
             show(d);
         }
 
         /// <summary>Moves gear from the bag to your slot; what you wore before goes into the bag.</summary>
-        public void Equip(GearItem item)
+        public void Equip(GearItem item, Companion who = null)
         {
-            if (!item.UsableBy(me.Class)) return;
+            if (!item.UsableBy(who?.Class ?? me.Class)) return;
             me.Bag.Remove(item);
-            var old = me.MyGear.Set(item.Slot, item);
+            var old = (who?.Kit ?? me.MyGear).Set(item.Slot, item);
             if (old != null) me.Bag.Add(old);
-            string stat = item.Slot == Ware.Weapon ? $"attack {me.Attack}" : $"defense {me.Defense}";
-            say($"You equip the {item.Name} ({stat}).{(old != null ? $" The {old.Name} goes in the bag." : "")}");
+            string stat = item.Slot == Ware.Weapon ? $"attack {(who?.Attack ?? me.Attack)}" : $"defense {(who?.Defense ?? me.Defense)}";
+            say($"{(who == null ? "You equip" : $"{who.Name} equips")} the {item.Name} ({stat}).{(old != null ? $" The {old.Name} goes in the bag." : "")}");
         }
 
         /// <summary>True if it was bought (the money changed hands).</summary>
