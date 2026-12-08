@@ -66,29 +66,30 @@ namespace OgreFalls.World
         static void Town(MeshBuilder b, Vector3 g, int seed)
         {
             const int Posts = 26;
-            float r = 0.47f;
+            const float S = 2.6f;   // the whole village, scaled up so it can be seen from a way off
+            float r = 0.47f * S;
             for (int i = 0; i < Posts; i++)
             {
                 if (i == 0 || i == Posts - 1) continue;   // the gate, facing south
                 float a = -Mathf.PI / 2 + i / (float)Posts * Mathf.PI * 2f;
                 var p = g + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
-                float h = 0.2f + Noise.Hash(seed, i, 1) * 0.03f;
-                b.Tube(Wood, p + Vector3.down * 0.05f, p + Vector3.up * h, 0.028f, 0.02f, 5, 0f, seed + i);
+                float h = (0.2f + Noise.Hash(seed, i, 1) * 0.03f) * S;
+                b.Tube(Wood, p + Vector3.down * 0.05f, p + Vector3.up * h, 0.028f * S, 0.02f * S, 5, 0f, seed + i);
             }
             var houses = new[] { new Vector3(-0.18f, 0, 0.14f), new Vector3(0.2f, 0, 0.12f), new Vector3(-0.2f, 0, -0.14f), new Vector3(0.12f, 0, -0.2f) };
             for (int i = 0; i < houses.Length; i++)
             {
                 float yaw = (Noise.Hash(seed, i, 2) - 0.5f) * 40f + (i % 2) * 90f;
-                var c = g + houses[i];
-                float w = 0.16f + Noise.Hash(seed, i, 3) * 0.05f, d = 0.11f, hgt = 0.1f;
+                var c = g + houses[i] * S;
+                float w = (0.16f + Noise.Hash(seed, i, 3) * 0.05f) * S, d = 0.11f * S, hgt = 0.1f * S;
                 b.Box(Plaster, c + Vector3.up * (hgt * 0.5f - 0.02f), new Vector3(w, hgt + 0.04f, d), yaw);
-                b.Roof(RoofTiles, c + Vector3.up * (hgt - 0.02f), w, d, 0.08f, yaw);
+                b.Roof(RoofTiles, c + Vector3.up * (hgt - 0.02f), w, d, 0.08f * S, yaw);
             }
             // The chapel.
-            var ch = g + new Vector3(0.02f, 0, 0.02f);
-            b.Box(Stone, ch + Vector3.up * 0.08f, new Vector3(0.12f, 0.2f, 0.12f));
-            b.Box(Stone, ch + Vector3.up * 0.24f, new Vector3(0.07f, 0.14f, 0.07f));
-            b.Cone(RoofTiles, ch + Vector3.up * 0.31f, 0.06f, 0.16f, 4, seed);
+            var ch = g + new Vector3(0.02f, 0, 0.02f) * S;
+            b.Box(Stone, ch + Vector3.up * 0.08f * S, new Vector3(0.12f, 0.2f, 0.12f) * S);
+            b.Box(Stone, ch + Vector3.up * 0.24f * S, new Vector3(0.07f, 0.14f, 0.07f) * S);
+            b.Cone(RoofTiles, ch + Vector3.up * 0.31f * S, 0.06f * S, 0.16f * S, 4, seed);
         }
 
         /// <summary>A rocky mound with a dark mouth facing south.</summary>
