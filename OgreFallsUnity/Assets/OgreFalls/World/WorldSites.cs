@@ -66,7 +66,7 @@ namespace OgreFalls.World
         static void Town(MeshBuilder b, Vector3 g, int seed)
         {
             const int Posts = 26;
-            const float S = 8f;   // the whole village, scaled up so it can be seen from a way off
+            const float S = 4f;   // the whole village, scaled up so it can be seen from a way off
             float r = 0.47f * S;
             for (int i = 0; i < Posts; i++)
             {
