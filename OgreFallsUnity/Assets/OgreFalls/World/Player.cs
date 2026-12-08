@@ -1089,7 +1089,10 @@ namespace OgreFalls.World
                 floatStyle = new GUIStyle(style) { wordWrap = false, fontStyle = FontStyle.Bold };
             }
             float s = hudStyle.fontSize;
-            var bar = new Rect(s, s, s * 13f, s * 1.3f);
+            // Your name, then your bar and numbers, then everyone in your party below (a name, a bar and their numbers each).
+            string hero = string.IsNullOrEmpty(Me.Data.Name) ? $"The {Me.Class}" : $"{Me.Data.Name} the {Me.Class}";
+            Label(new Rect(s, s * 0.2f, s * 40f, s * 1.4f), hero);
+            var bar = new Rect(s, s * 1.8f, s * 13f, s * 1.3f);
             GUI.color = new Color(0f, 0f, 0f, 0.55f);
             GUI.DrawTexture(bar, Texture2D.whiteTexture);
             GUI.color = new Color(0.72f, 0.1f, 0.08f, 0.95f);
@@ -1098,6 +1101,21 @@ namespace OgreFalls.World
             GUI.Label(new Rect(bar.x + s * 0.4f, bar.y, bar.width, bar.height), $"{Me.Hp} / {Me.MaxHp}", hudStyle);
             GUI.Label(new Rect(bar.x, bar.yMax + s * 0.2f, s * 70f, s * 1.4f),
                 $"Level {Me.Level}   XP {Me.Xp}/{Me.XpNext}   Gold {Me.Gold}   Potions {Me.Potions} (F)   Arrows {Me.Arrows} (Z)   Scrolls: fire {Me.FireScrolls} (X), thunder {Me.ThunderScrolls} (C)", hudStyle);
+
+            float y = bar.yMax + s * 2.0f;
+            foreach (var c in life?.Party ?? Me.Data.Party ?? new System.Collections.Generic.List<Companion>())
+            {
+                Label(new Rect(s, y, s * 40f, s * 1.3f), $"{c.Title}{(c.Remote ? " (friend)" : "")}   Attack {c.Attack}   Defense {c.Defense}");
+                var cb = new Rect(s, y + s * 1.35f, s * 13f, s * 1.0f);
+                GUI.color = new Color(0f, 0f, 0f, 0.55f);
+                GUI.DrawTexture(cb, Texture2D.whiteTexture);
+                float frac = Mathf.Clamp01(c.Hp / (float)Mathf.Max(1, c.MaxHp));
+                GUI.color = frac > 0.5f ? new Color(0.25f, 0.65f, 0.2f, 0.95f) : frac > 0.25f ? new Color(0.8f, 0.6f, 0.1f, 0.95f) : new Color(0.72f, 0.1f, 0.08f, 0.95f);
+                GUI.DrawTexture(new Rect(cb.x + 2, cb.y + 2, (cb.width - 4) * frac, cb.height - 4), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(cb.x + s * 0.4f, cb.y, cb.width, cb.height), $"{c.Hp} / {c.MaxHp}", hudStyle);
+                y += s * 2.7f;
+            }
 
             if (life != null)
             {
