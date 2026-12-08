@@ -4,7 +4,7 @@
 ; The installer goes to Builds/Installer. Non-commercial use only.
 
 #define MyAppName "OgreFalls"
-#define MyAppVersion "7.0.0-preview15"
+#define MyAppVersion "7.0.0-preview16"
 #define MyAppPublisher "Wil Brown 2027"
 #define MyAppExeName "OgreFalls.exe"
 #define Build "..\Builds\Windows"
@@ -45,10 +45,12 @@ Type: files; Name: "{app}\OgreFalls.pdb"
 
 [Files]
 Source: "{#Build}\*"; DestDir: "{app}"; Excludes: "OgreFalls_BackUpThisFolder_ButDontShipItWithYourGame,*.png"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The shortcuts start the game through this (see the note inside it): started straight from a .lnk, it freezes.
+Source: "OgreFalls-Launch.vbs"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\OgreFalls-Launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\OgreFalls-Launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#DoubleAmp(MyAppName)}}"; Flags: nowait postinstall skipifsilent
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\OgreFalls-Launch.vbs"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#DoubleAmp(MyAppName)}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
