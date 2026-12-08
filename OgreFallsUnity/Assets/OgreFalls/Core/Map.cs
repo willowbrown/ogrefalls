@@ -161,7 +161,8 @@ namespace OgreFalls
             Delta.Tiles[z * W + x] = (byte)t;
         }
 
-        public bool Walkable(int x, int z) => Tiles.Walkable(Get(x, z)) && !Blocked.Contains(z * W + x);
+        /// <summary>The pools in a cave are shallow enough to wade; the lakes and seas outdoors are not.</summary>
+        public bool Walkable(int x, int z) => (Tiles.Walkable(Get(x, z)) || (Style == MapStyle.Cave && Get(x, z) == Tile.Water)) && !Blocked.Contains(z * W + x);
 
         public void ApplyDelta(MapDelta d)
         {

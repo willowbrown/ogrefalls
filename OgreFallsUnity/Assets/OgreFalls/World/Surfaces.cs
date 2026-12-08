@@ -13,7 +13,7 @@ namespace OgreFalls.World
         // Material slots for LevelBuilder.
         public const int Planks = 0, Plaster = 1, Beam = 2, Ceiling = 3, Hearth = 4, Fire = 5, Brass = 6, Cloth = 7,
             Linen = 8, Books = 9, Steel = 10, Rug = 11, Bricks = 12, Flagstone = 13, Rock = 14, CaveFloor = 15,
-            Crystal = 16, Iron = 17, DoorWood = 18, Dark = 19, Cracked = 20, Window = 21, Bottle = 22, Count = 23;
+            Crystal = 16, Iron = 17, DoorWood = 18, Dark = 19, Cracked = 20, Window = 21, Bottle = 22, CaveWater = 23, Count = 24;
 
         const int Size = 256;
 
@@ -150,6 +150,7 @@ namespace OgreFalls.World
             m[Dark] = Lit("Darkness", new Color(0.005f, 0.005f, 0.005f), 0f);
             m[Window] = Lit("Daylight", new Color(0.8f, 0.88f, 1f), 0.9f, new Color(1.3f, 1.45f, 1.7f));
             m[Bottle] = Lit("Bottle glass", new Color(0.12f, 0.3f, 0.14f), 0.92f);
+            m[CaveWater] = Lit("Cave water", new Color(0.1f, 0.27f, 0.42f), 0.95f, new Color(0.02f, 0.06f, 0.1f));
             m[Cracked] = Make("Cracked wall", Color.white, 0.12f, 2.2f, (u, v) =>
             {
                 // The dungeon bricks, with a crack running through them.

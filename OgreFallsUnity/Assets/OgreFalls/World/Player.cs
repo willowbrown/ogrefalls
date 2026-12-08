@@ -670,6 +670,7 @@ namespace OgreFalls.World
             switch (t)
             {
                 case Tile.Swamp: return 0.55f;
+                case Tile.Water: return 0.6f;   // wading a cave pool
                 case Tile.Jungle: return 0.8f;
                 case Tile.Snow: return 0.85f;
                 case Tile.Desert: return 0.92f;

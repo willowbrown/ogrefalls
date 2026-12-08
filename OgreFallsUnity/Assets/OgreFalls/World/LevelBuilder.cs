@@ -102,7 +102,9 @@ namespace OgreFalls.World
             var c = new Vector3(x, 0f, z);
             int nFloor = cave ? 3 : 1, nWall = cave ? 3 : 1, nUp = cave ? 5 : 1;
 
-            if (t != Tile.StairsDown)
+            if (t == Tile.Water)   // a pool you can wade, its surface just below the floor round it
+                Surface(mb, Surfaces.CaveWater, c + new Vector3(-0.5f, -0.06f, -0.5f), Vector3.right, Vector3.forward, 1, 1, Vector3.up, p => new Vector2(p.x, p.z));
+            else if (t != Tile.StairsDown)
                 Surface(mb, floorMat, c + new Vector3(-0.5f, 0, -0.5f), Vector3.right, Vector3.forward, nFloor, nFloor, Vector3.up, p => new Vector2(p.x, p.z));
             if (t != Tile.StairsUp)
                 Surface(mb, ceilMat, c + new Vector3(-0.5f, H, -0.5f), Vector3.right, Vector3.forward, nFloor, nFloor, Vector3.down, p => new Vector2(p.x, p.z));
