@@ -195,12 +195,14 @@ namespace OgreFalls
         }
 
         /// <summary>Adds one creature suited to the terrain and danger zone, away from towns and the player.</summary>
-        public static void SpawnWild(GameMap world, Random rng, int px, int pz, int minPlayerDist)
+        public static void SpawnWild(GameMap world, Random rng, int px, int pz, int minPlayerDist, int onlyContinent = -1, int maxPlayerDist = 0)
         {
             var (x, z) = world.RandomTile(rng, (x, z) =>
+                (onlyContinent < 0 || ContinentOf(x) == onlyContinent) &&
                 world.T[x, z] is Tile.Grass or Tile.Forest or Tile.Sand or Tile.Swamp or Tile.Desert or Tile.Tundra or Tile.Snow or Tile.Jungle or Tile.Ash &&
                 world.Places.All(p => Math.Abs(p.X - x) + Math.Abs(p.Z - z) > 6) &&
                 (px < 0 || Math.Abs(px - x) + Math.Abs(pz - z) >= minPlayerDist) &&
+                (maxPlayerDist <= 0 || px < 0 || Math.Abs(px - x) + Math.Abs(pz - z) <= maxPlayerDist) &&
                 !world.Enemies.Any(e => e.X == x && e.Z == z));
             if (x < 0) return;
             int danger = DangerAt(world, x, z);

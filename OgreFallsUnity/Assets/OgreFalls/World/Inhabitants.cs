@@ -138,14 +138,18 @@ namespace OgreFalls.World
         {
             var lair = map.Place;   // a cave or dungeon level, which fills again too: see RestockLair
             if (map.Key != "world" && lair == null) return;
-            if ((restockClock += dt) < (lair != null ? 10f : 15f)) return;
+            int px = Mathf.RoundToInt(you.x), pz = Mathf.RoundToInt(you.y);
+            // In the wilds, what counts is the land you're on (the west, the east or the Isles), not the whole world: the
+            // Isles start empty, and a creature picked anywhere on the map would nearly always land on the old continents.
+            int land = WorldGen.ContinentOf(px);
+            int here = lair == null ? map.Enemies.Count(e => WorldGen.ContinentOf(e.X) == land) : 0;
+            if ((restockClock += dt) < (lair != null ? 10f : here < 20 ? 3f : 15f)) return;
             restockClock = 0f;
             int before = map.Enemies.Count;
-            int px = Mathf.RoundToInt(you.x), pz = Mathf.RoundToInt(you.y);
             if (lair == null)
             {
-                if (before >= 70) return;
-                WorldGen.SpawnWild(map, rng, px, pz, 14);
+                if (here >= 40) return;
+                WorldGen.SpawnWild(map, rng, px, pz, 14, land, 40);   // within 40 tiles of you, so the land around you fills first
             }
             else RestockLair(lair, px, pz);
             for (int i = before; i < map.Enemies.Count; i++)
