@@ -136,13 +136,38 @@ namespace OgreFalls.World
         /// </summary>
         void Restock(float dt, Vector2 you)
         {
-            if (map.Key != "world" || (restockClock += dt) < 15f) return;
+            var lair = map.Place;   // a cave or dungeon level, which fills again too: see RestockLair
+            if (map.Key != "world" && lair == null) return;
+            if ((restockClock += dt) < (lair != null ? 10f : 15f)) return;
             restockClock = 0f;
-            if (map.Enemies.Count >= 70) return;
             int before = map.Enemies.Count;
-            WorldGen.SpawnWild(map, rng, Mathf.RoundToInt(you.x), Mathf.RoundToInt(you.y), 14);
+            int px = Mathf.RoundToInt(you.x), pz = Mathf.RoundToInt(you.y);
+            if (lair == null)
+            {
+                if (before >= 70) return;
+                WorldGen.SpawnWild(map, rng, px, pz, 14);
+            }
+            else RestockLair(lair, px, pz);
             for (int i = before; i < map.Enemies.Count; i++)
                 foes.Add(new Foe { E = map.Enemies[i], Seed = i * 7 + map.Enemies[i].X * 3 });
+        }
+
+        /// <summary>
+        /// Caves and dungeons were stocked once, when first entered, so clearing one left it empty for good (and the "slay
+        /// them in the halls" quests stuck). Now a creature of the lair's own kind turns up every 10 seconds, out of your
+        /// sight and away from the stairs, until it's back to the number the level started with. Never a boss.
+        /// </summary>
+        void RestockLair(Place lair, int px, int pz)
+        {
+            int cap = 9 + map.Level * 3;
+            if (map.Enemies.Count(e => !e.Has(Trait.Boss) && e.Def.Key != "firecrystal") >= cap) return;
+            var (x, z) = map.RandomTile(rng, (x, z) => map.Walkable(x, z) && map.T[x, z] is Tile.CaveFloor or Tile.DungeonFloor
+                && System.Math.Abs(x - map.UpX) + System.Math.Abs(z - map.UpZ) > 6 && System.Math.Abs(x - px) + System.Math.Abs(z - pz) >= 10
+                && !map.Enemies.Any(e => e.X == x && e.Z == z) && !map.Items.Any(i => i.X == x && i.Z == z));
+            if (x < 0) return;
+            var d = Bestiary.ForLair(Underground.Region(lair), rng);
+            if ((d.Traits & Trait.Boss) != 0) return;
+            map.Enemies.Add(Bestiary.Make(d, x, z, System.Math.Max(map.Level - 1, (lair.Continent == 2 ? map.Tier : 0) - d.Level)));
         }
 
         void UpdatePeople(float dt, Vector2 you)
