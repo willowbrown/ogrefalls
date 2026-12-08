@@ -12,6 +12,11 @@ namespace OgreFalls.World
         public const int Stone = 0, Wood = 1, RoofTiles = 2, Plaster = 3, Dark = 4, Lava = 5, Sail = 6,
             Timber = 7, Glass = 8, Flame = 9, Flowers = 10, Water = 11, Moss = 12, FallWater = 13, Pool = 14, Count = 15;
 
+        /// <summary>The whole village model, scaled up so it can be seen from a way off.</summary>
+        public const float TownScale = 3f;
+        /// <summary>How far from a town's tile the trees and bushes are cleared (the palisade, plus room to walk round it).</summary>
+        public const float TownClearing = 0.5f * TownScale + 1.5f;
+
         public static void Build(WorldShape shape, Material[] mats, Transform parent)
         {
             var map = shape.Map;
@@ -66,7 +71,7 @@ namespace OgreFalls.World
         static void Town(MeshBuilder b, Vector3 g, int seed)
         {
             const int Posts = 26;
-            const float S = 4f;   // the whole village, scaled up so it can be seen from a way off
+            const float S = TownScale;
             float r = 0.47f * S;
             for (int i = 0; i < Posts; i++)
             {

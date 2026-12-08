@@ -105,6 +105,9 @@ namespace OgreFalls.World
         {
             var map = shape.Map;
             var t = map.T[x, z];
+            // The woods are cleared away from each town on the map, so it stands in the open.
+            foreach (var p in map.Places)
+                if (p.Kind == PlaceKind.Town && (x - p.X) * (x - p.X) + (z - p.Z) * (z - p.Z) <= WorldSites.TownClearing * WorldSites.TownClearing) return;
             bool cold = WorldGen.Coldness(x, z, seed) > 0.12f || Near(map, x, z, Tile.Snow) || Near(map, x, z, Tile.Tundra);
             int s = seed + 1000;
 
