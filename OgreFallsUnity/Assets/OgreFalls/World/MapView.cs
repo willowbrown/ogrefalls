@@ -13,7 +13,7 @@ namespace OgreFalls.World
     /// </summary>
     sealed class MapView
     {
-        static readonly int[] Zooms = { 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24 };
+        static readonly int[] Zooms = { 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24 };
         public int Mode = 1;   // 0 hidden, 1 in the corner, 2 big
         readonly int[] zoom = { 4, 4 };
         Texture2D tex;
@@ -21,7 +21,9 @@ namespace OgreFalls.World
         bool dirty;
         GUIStyle label, arrow, islet;
 
-        public void Cycle() => Mode = (Mode + 1) % 3;
+        bool fitBig;
+
+        public void Cycle() { Mode = (Mode + 1) % 3; if (Mode == 2) fitBig = true; }
         public void Zoom(int steps) { int s = Mode == 2 ? 1 : 0; zoom[s] = Mathf.Clamp(zoom[s] + steps, 0, Zooms.Length - 1); }
 
         /// <summary>Marks what you can see from where you stand (GamePlay.UpdateExplored).</summary>
@@ -121,13 +123,22 @@ namespace OgreFalls.World
             if (map != texFor) Build(map);
             else if (dirty) { tex.Apply(); dirty = false; }
             bool big = Mode == 2;
-            float cs = Zooms[zoom[big ? 1 : 0]] * scale;
             int px = Mathf.RoundToInt(you.x), pz = Mathf.RoundToInt(you.y);
             int xs = 0, xe = map.W;
             bool world = map.Key == "world";
             if (world) { bool isles = WorldGen.ContinentOf(px) == 2; xs = isles ? WorldGen.MainW : 0; xe = isles ? map.W : WorldGen.MainW; }
 
             float maxW = big ? Screen.width - 120 * scale : 420 * scale, maxH = big ? Screen.height - 186 * scale : 300 * scale;
+            // Opening the big map zooms it so the whole land fills the window (zoom with [ and ] after that).
+            if (big && fitBig)
+            {
+                fitBig = false;
+                int best = 0;
+                for (int i = 0; i < Zooms.Length; i++)
+                    if (Zooms[i] * scale * (xe - xs) <= maxW && Zooms[i] * scale * map.H <= maxH) best = i;
+                zoom[1] = best;
+            }
+            float cs = Zooms[zoom[big ? 1 : 0]] * scale;
             float vw = Mathf.Min(maxW, (xe - xs) * cs), vh = Mathf.Min(maxH, map.H * cs);
             float wx = big ? (Screen.width - vw) / 2f : Screen.width - vw - 14 * scale, wy = big ? 60 * scale : 54 * scale;
             float camX = Mathf.Clamp(you.x + 0.5f - vw / 2f / cs, xs, xe - vw / cs);
