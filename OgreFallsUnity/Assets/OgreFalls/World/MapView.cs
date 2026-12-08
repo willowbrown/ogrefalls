@@ -19,7 +19,7 @@ namespace OgreFalls.World
         Texture2D tex;
         GameMap texFor;
         bool dirty;
-        GUIStyle label, arrow, islet;
+        GUIStyle label, arrow, islet, taskLabel;
 
         bool fitBig;
 
@@ -112,6 +112,7 @@ namespace OgreFalls.World
         {
             public IEnumerable<Place> Places;   // the world's places you know
             public Place Goal;                  // the one townsfolk sent you to, or null
+            public List<(Place Where, string Line, bool Ready)> Tasks;   // your open tasks: where to go (null in the wilds), and what to do
             public IEnumerable<(int x, int z, bool boss)> Foes;
             public IEnumerable<(int x, int z)> Party;
         }
@@ -171,6 +172,45 @@ namespace OgreFalls.World
                 var gold = new Color(1f, 0.82f, 0.3f);
                 Fill(new Rect(r.x, r.y, r.width, 2), gold); Fill(new Rect(r.x, r.yMax - 2, r.width, 2), gold);
                 Fill(new Rect(r.x, r.y, 2, r.height), gold); Fill(new Rect(r.xMax - 2, r.y, 2, r.height), gold);
+            }
+            // Each open task: a cyan ring on the place to go to (green once it's done and you should go back), named on the big map.
+            if (world && marks.Tasks != null)
+                foreach (var (at, line, ready) in marks.Tasks)
+                {
+                    if (at == null || at.X < xs || at.X >= xe || !InView(at.X, at.Z)) continue;
+                    var r = Cell(at.X, at.Z, mark + 3f);
+                    var ring = ready ? new Color(0.45f, 0.95f, 0.4f) : new Color(0.3f, 0.9f, 1f);
+                    Fill(new Rect(r.x, r.y, r.width, 2), ring); Fill(new Rect(r.x, r.yMax - 2, r.width, 2), ring);
+                    Fill(new Rect(r.x, r.y, 2, r.height), ring); Fill(new Rect(r.xMax - 2, r.y, 2, r.height), ring);
+                    if (big)
+                    {
+                        taskLabel ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
+                        taskLabel.fontSize = Mathf.RoundToInt(13 * scale);
+                        string title = (ready ? "Return: " : "") + line.Split(':')[0];
+                        var lr = new Rect(r.center.x - 150, r.yMax + 1, 300, taskLabel.fontSize * 1.5f);
+                        taskLabel.normal.textColor = new Color(0, 0, 0, 0.9f);
+                        GUI.Label(new Rect(lr.x + 1, lr.y + 1, lr.width, lr.height), title, taskLabel);
+                        taskLabel.normal.textColor = ring;
+                        GUI.Label(lr, title, taskLabel);
+                    }
+                }
+            if (big && world && marks.Tasks != null && marks.Tasks.Count > 0)
+            {
+                // And a list of every task along the bottom of the map, including those in the wilds, which have no one place.
+                taskLabel ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
+                var listStyle = new GUIStyle(taskLabel) { alignment = TextAnchor.LowerLeft, fontSize = Mathf.RoundToInt(13 * scale) };
+                float lh = listStyle.fontSize * 1.45f, ly0 = wy + vh - lh * marks.Tasks.Count - 6;
+                Fill(new Rect(wx, ly0 - 4, Mathf.Min(vw, 560 * scale), lh * marks.Tasks.Count + 10), new Color(0f, 0f, 0f, 0.6f));
+                for (int i = 0; i < marks.Tasks.Count; i++)
+                {
+                    var (at, line, ready) = marks.Tasks[i];
+                    string text = $"{(at == null ? "In the wilds" : at.Name)}: {line}";
+                    var lr = new Rect(wx + 6, ly0 + i * lh, vw - 12, lh);
+                    listStyle.normal.textColor = new Color(0, 0, 0, 0.9f);
+                    GUI.Label(new Rect(lr.x + 1, lr.y + 1, lr.width, lr.height), text, listStyle);
+                    listStyle.normal.textColor = ready ? new Color(0.45f, 0.95f, 0.4f) : new Color(0.3f, 0.9f, 1f);
+                    GUI.Label(lr, text, listStyle);
+                }
             }
             if (marks.Foes != null) foreach (var (x, z, boss) in marks.Foes) Dot(x, z, boss ? new Color(1f, 0.6f, 0.2f) : new Color(0.9f, 0.2f, 0.2f));
             if (marks.Party != null) foreach (var (x, z) in marks.Party) Dot(x, z, new Color(0.47f, 0.9f, 0.47f));

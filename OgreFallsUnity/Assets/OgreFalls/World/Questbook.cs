@@ -403,6 +403,20 @@ namespace OgreFalls.World
             return i == 0 ? GuideLine(n) : lines[i - 1];
         }
 
+        /// <summary>
+        /// Every task you've taken and not been paid for, for the map: where to go (the cave, dungeon or port; or the town to
+        /// go back to once it's done, or null in the wilds, which have no one place) and a line saying what to do.
+        /// </summary>
+        public IEnumerable<(Place Where, string Line, bool Ready)> Tasks()
+        {
+            foreach (var q in All.Where(q => Taken(q) && !Paid(q)))
+            {
+                bool ready = Ready(q);
+                Place where = ready ? TownOf(q) : q.Goal == QuestGoal.Wilds ? null : PlaceOf(q);
+                yield return (where, $"{q.Title}: {Progress(q)}", ready);
+            }
+        }
+
         /// <summary>The place townsfolk sent you to, if they have: it blinks on the map.</summary>
         public Place MarkedGoal()
         {
