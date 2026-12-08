@@ -14,8 +14,11 @@ namespace OgreFalls.World
 
         /// <summary>The whole village model, scaled up so it can be seen from a way off.</summary>
         public const float TownScale = 3f;
-        /// <summary>How far from a town's tile the trees and bushes are cleared (the palisade, plus room to walk round it).</summary>
-        public const float TownClearing = 0.5f * TownScale + 1.5f;
+        /// <summary>
+        /// How far from a town's tile the trees and bushes are cleared: the palisade's radius, plus 8 tiles of open ground
+        /// (a tile is about 2 m, going by the player's eye height, so that's about 50 feet) beyond it.
+        /// </summary>
+        public const float TownClearing = 0.47f * TownScale + 8f;
 
         public static void Build(WorldShape shape, Material[] mats, Transform parent)
         {
