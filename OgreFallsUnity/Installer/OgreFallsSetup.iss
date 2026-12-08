@@ -4,7 +4,7 @@
 ; The installer goes to Builds/Installer. Non-commercial use only.
 
 #define MyAppName "OgreFalls"
-#define MyAppVersion "7.0.0-preview10"
+#define MyAppVersion "7.0.0-preview11"
 #define MyAppPublisher "Wil Brown 2027"
 #define MyAppExeName "OgreFalls.exe"
 #define Build "..\Builds\Windows"
