@@ -891,7 +891,8 @@ partial class Game
         if (prompt != null) { PromptInput(); return; }
         if (dialog != null) { DialogInput(); return; }
         if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Bound(PadAction.Menu)) { GuestPauseMenu(); return; }
-        if (Raylib.IsKeyPressed(KeyboardKey.M) || Bound(PadAction.Map)) showMap = !showMap;
+        if (Raylib.IsKeyPressed(KeyboardKey.M) || Bound(PadAction.Map)) CycleMap();
+        MapKeys();
 
         TurnKeys(dt);
         UpdatePitchKeys(dt);

@@ -70,7 +70,8 @@ partial class Game
         }
 
         if (Raylib.IsKeyPressed(KeyboardKey.Escape) || Bound(PadAction.Menu)) { PauseMenu(); return; }
-        if (Raylib.IsKeyPressed(KeyboardKey.M) || Bound(PadAction.Map)) showMap = !showMap;
+        if (Raylib.IsKeyPressed(KeyboardKey.M) || Bound(PadAction.Map)) CycleMap();
+        MapKeys();
         if (pendingTravel != null)
         {
             var travel = pendingTravel;

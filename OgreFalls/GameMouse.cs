@@ -144,7 +144,8 @@ partial class Game
             if (delta.Y != 0) SetPitch(pitchTarget - delta.Y * MouseLookSpeed);
         }
         float wheel = Raylib.GetMouseWheelMove();
-        if (wheel != 0) camDist = Math.Clamp(camDist - wheel * 0.35f, 0.4f, 5f);
+        if (wheel != 0 && WheelOnMap()) ZoomMap(wheel > 0 ? 1 : -1);
+        else if (wheel != 0) camDist = Math.Clamp(camDist - wheel * 0.35f, 0.4f, 5f);
 
         // Holding both buttons walks forward (steer with the mouse as you go). Each button waits a moment
         // before acting, so pressing both together starts you walking instead of swinging or casting.

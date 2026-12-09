@@ -210,43 +210,116 @@ partial class Game
         _ => C(80, 70, 60),
     };
 
+    // The map: M shows it in the corner, M again makes it big, M again hides it. [ and ] (or the mouse wheel with
+    // the pointer over the map, or any time on the big map) zoom in and out. The view follows you.
+    bool bigMap;
+    static readonly int[] MapZooms = { 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24 };
+    // Zoom step for: the world in the corner, other maps in the corner, the world big, other maps big.
+    readonly int[] mapZoom = { 2, 5, 5, 7 };
+    Rectangle mapRect;
+
+    int MapZoomSlot => (bigMap ? 2 : 0) + (map == world ? 0 : 1);
+
+    /// <summary>M (or the controller's map button): corner map, big map, no map.</summary>
+    void CycleMap()
+    {
+        if (!showMap) { showMap = true; bigMap = false; }
+        else if (!bigMap) bigMap = true;
+        else { showMap = false; bigMap = false; }
+    }
+
+    void ZoomMap(int steps)
+    {
+        int slot = MapZoomSlot;
+        mapZoom[slot] = Math.Clamp(mapZoom[slot] + steps, 0, MapZooms.Length - 1);
+    }
+
+    /// <summary>True if the mouse wheel should zoom the map rather than the camera.</summary>
+    bool WheelOnMap() => showMap && (bigMap || (!cursorHidden && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), mapRect)));
+
+    void MapKeys()
+    {
+        if (!showMap) return;
+        if (Raylib.IsKeyPressed(KeyboardKey.RightBracket)) ZoomMap(1);
+        if (Raylib.IsKeyPressed(KeyboardKey.LeftBracket)) ZoomMap(-1);
+    }
+
     void DrawMinimap()
     {
-        int cs = map == world ? 2 : 4;
+        int cs = MapZooms[mapZoom[MapZoomSlot]];
         // The world map shows one part at a time: the two old continents, or the Shattered Isles when you're there.
         int xs = 0, xe = map.W;
         if (map == world) { bool isles = WorldGen.ContinentOf(px) == 2; xs = isles ? WorldGen.MainW : 0; xe = isles ? map.W : WorldGen.MainW; }
-        int x0 = ScreenW - (xe - xs) * cs - 14 - xs * cs, y0 = 54;   // x0 + x * cs is still where tile x is drawn
-        Raylib.DrawRectangle(x0 + xs * cs - 5, y0 - 5, (xe - xs) * cs + 10, map.H * cs + 10, C(0, 0, 0, 170));
-        for (int z = 0; z < map.H; z++)
-            for (int x = xs; x < xe; x++)
-                if (map.Explored[x, z]) Raylib.DrawRectangle(x0 + x * cs, y0 + z * cs, cs, cs, MapColor(map.T[x, z]));
 
+        // The window: big in the middle of the screen, or in the top right corner; never bigger than the map.
+        int maxW = bigMap ? ScreenW - 120 : 420, maxH = bigMap ? ScreenH - 96 - 90 : 300;
+        int vw = Math.Min(maxW, (xe - xs) * cs), vh = Math.Min(maxH, map.H * cs);
+        int wx = bigMap ? (ScreenW - vw) / 2 : ScreenW - vw - 14, wy = bigMap ? 60 : 54;
+        mapRect = new Rectangle(wx - 5, wy - 5, vw + 10, vh + 10);
+
+        // Which part of the map is in view: centred on you, but not past the map's edges.
+        float camX = Math.Clamp(px + 0.5f - vw / 2f / cs, xs, xe - vw / (float)cs);
+        float camZ = Math.Clamp(pz + 0.5f - vh / 2f / cs, 0, map.H - vh / (float)cs);
+        Raylib.DrawRectangleRec(mapRect, C(0, 0, 0, bigMap ? 200 : 170));
+        Raylib.DrawRectangleLinesEx(mapRect, 1, C(140, 110, 70, 200));
+
+        // A square of the map in screen space, cut to the window.
+        void Cell(float x, float z, float size, Color col, float grow = 0)
+        {
+            float sx = wx + (x - camX) * cs - grow, sz = wy + (z - camZ) * cs - grow, w = size + grow * 2;
+            float l = Math.Max(sx, wx), t = Math.Max(sz, wy), r = Math.Min(sx + w, wx + vw), b = Math.Min(sz + w, wy + vh);
+            if (r > l && b > t) Raylib.DrawRectangleRec(new Rectangle(l, t, r - l, b - t), col);
+        }
+        bool InView(float x, float z) => x + 1 >= camX && x <= camX + vw / (float)cs && z + 1 >= camZ && z <= camZ + vh / (float)cs;
+
+        int tx0 = Math.Max(xs, (int)camX), tx1 = Math.Min(xe - 1, (int)(camX + vw / (float)cs));
+        int tz0 = Math.Max(0, (int)camZ), tz1 = Math.Min(map.H - 1, (int)(camZ + vh / (float)cs));
+        for (int z = tz0; z <= tz1; z++)
+            for (int x = tx0; x <= tx1; x++)
+                if (map.Explored[x, z]) Cell(x, z, cs, MapColor(map.T[x, z]));
+
+        int mark = Math.Max(1, cs / 3);
         if (map == world)
             foreach (var p in world.Places)
-                if (p.X >= xs && p.X < xe && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
-                    Raylib.DrawRectangle(x0 + p.X * cs - 1, y0 + p.Z * cs - 1, cs + 2, cs + 2, p.Kind == PlaceKind.Town ? White : Orange);
+                if (p.X >= xs && p.X < xe && InView(p.X, p.Z) && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
+                    Cell(p.X, p.Z, cs, p.Kind == PlaceKind.Town ? White : Orange, mark);
         // The place townsfolk sent you to: a blinking gold ring.
-        if (map == world && MarkedGoal() is { } goal && goal.X >= xs && goal.X < xe && (int)(Raylib.GetTime() * 2.5) % 2 == 0)
-            Raylib.DrawRectangleLinesEx(new Rectangle(x0 + goal.X * cs - 5, y0 + goal.Z * cs - 5, cs + 10, cs + 10), 2, GoldC);
+        if (map == world && MarkedGoal() is { } goal && goal.X >= xs && goal.X < xe && InView(goal.X, goal.Z) && (int)(Raylib.GetTime() * 2.5) % 2 == 0)
+            Raylib.DrawRectangleLinesEx(new Rectangle(wx + (goal.X - camX) * cs - 5, wy + (goal.Z - camZ) * cs - 5, cs + 10, cs + 10), 2, GoldC);
 
         foreach (var e in map.Enemies)
             if (Dist(e.X, e.Z, px, pz) <= 8 && map.LineOfSight(px, pz, e.X, e.Z) && !Submerged(e))
-                Raylib.DrawRectangle(x0 + e.X * cs, y0 + e.Z * cs, cs, cs, e.Has(Trait.Boss) ? Orange : Red);
+                Cell(e.X, e.Z, cs, e.Has(Trait.Boss) ? Orange : Red);
         foreach (var c in party)
-            Raylib.DrawRectangle(x0 + c.X * cs, y0 + c.Z * cs, cs, cs, C(120, 230, 120));
-        if (IsGuest && joined) Raylib.DrawRectangle(x0 + (int)MathF.Round(hostTo.X) * cs - 1, y0 + (int)MathF.Round(hostTo.Y) * cs - 1, cs + 2, cs + 2, C(255, 255, 255)); // the leader
+            Cell(c.X, c.Z, cs, C(120, 230, 120));
+        if (IsGuest && joined) Cell(MathF.Round(hostTo.X), MathF.Round(hostTo.Y), cs, C(255, 255, 255), 1); // the leader
 
-        var center = new Vector2(x0 + px * cs + cs / 2f, y0 + pz * cs + cs / 2f);
+        // Big map: the names of the places you know.
+        if (bigMap && map == world && cs >= 4)
+            foreach (var p in world.Places)
+                if (p.X >= xs && p.X < xe && InView(p.X, p.Z) && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
+                {
+                    int lx = (int)(wx + (p.X - camX) * cs + cs + 4), ly = (int)(wy + (p.Z - camZ) * cs + cs / 2f - 7);
+                    if (lx < wx + vw - 20 && ly > wy && ly < wy + vh - 14)
+                    {
+                        Text(p.Name, lx + 1, ly + 1, 14, C(0, 0, 0, 200));
+                        Text(p.Name, lx, ly, 14, p.Kind == PlaceKind.Town ? White : Orange);
+                    }
+                }
+
+        var center = new Vector2(wx + (px - camX) * cs + cs / 2f, wy + (pz - camZ) * cs + cs / 2f);
         float yr = yaw * MathF.PI / 180f;
         var f = new Vector2(MathF.Sin(yr), -MathF.Cos(yr)); // points exactly where you're looking
         var side = new Vector2(-f.Y, f.X);
-        float s = map == world ? 4f : 5f;
+        float s = Math.Clamp(cs * 0.9f, 4f, 9f);
         var a = center + f * s * 1.4f;
         var b = center - f * s + side * s;
         var c2 = center - f * s - side * s;
         Raylib.DrawTriangle(a, b, c2, C(255, 240, 120));
         Raylib.DrawTriangle(a, c2, b, C(255, 240, 120));
+
+        string help = padActive ? "Map button: bigger / hide" : "[ ] or wheel: zoom    M: " + (bigMap ? "hide" : "bigger");
+        Text(help, wx, wy + vh + 8, 14, C(200, 200, 200, 200));
     }
 
     void DrawDialog()
