@@ -128,7 +128,9 @@ namespace OgreFalls.World
             UpdateFalls(dt);
         }
 
-        float restockClock;
+        float restockClock, huntClock;
+        /// <summary>The kinds of creature your open hunting tasks on a continent name (set by the player; they are kept stocked).</summary>
+        public System.Func<int, string[]> Hunted;
 
         /// <summary>
         /// Out in the wilds, a new creature wanders in every 15 seconds (up to 70 on the map), at least 14 tiles from you, as in
@@ -144,6 +146,22 @@ namespace OgreFalls.World
             // on the far islands, and stopped any more coming near you).
             int land = WorldGen.ContinentOf(px);
             int here = lair == null ? map.Enemies.Count(e => WorldGen.ContinentOf(e.X) == land && System.Math.Abs(e.X - px) + System.Math.Abs(e.Z - pz) <= 40) : 0;
+            // A hunting task for Isles creatures (ice wolves, yetis, raiders) keeps its quarry about: the wilds are filled with
+            // whatever is random, so a task for one kind could otherwise find none of them near you.
+            if (lair == null && Hunted != null && (huntClock += dt) >= 4f)
+            {
+                huntClock = 0f;
+                var want = Hunted(land);
+                int near(string k) => map.Enemies.Count(e => e.Def.Key == k && System.Math.Abs(e.X - px) + System.Math.Abs(e.Z - pz) <= 40);
+                if (want.Length > 0 && want.Where(k => k is "icewolf" or "yeti" or "raider").Any(k => near(k) < 6) && here < 30)
+                {
+                    int had = map.Enemies.Count;
+                    var short_ = want.Where(k => near(k) < 6).ToArray();
+                    if (WorldGen.SpawnHunted(map, rng, short_, px, pz, 14, land, 40))
+                        for (int i = had; i < map.Enemies.Count; i++)
+                            foes.Add(new Foe { E = map.Enemies[i], Seed = i * 7 + map.Enemies[i].X * 3 });
+                }
+            }
             if ((restockClock += dt) < (lair != null ? 10f : here < 8 ? 3f : 15f)) return;
             restockClock = 0f;
             int before = map.Enemies.Count;

@@ -407,6 +407,10 @@ namespace OgreFalls.World
         /// Where the creatures are that your open "slay them in the wilds" tasks name (ice wolves, yetis, ogres...): every one of
         /// those kinds alive on the quest's land, so the map can show where to hunt. Tasks that name no kind give none.
         /// </summary>
+        public string[] Hunted(int continent) =>
+            All.Where(q => q.Goal == QuestGoal.Wilds && q.Species != null && q.Continent == continent && Taken(q) && !Paid(q) && Count(q) < q.Need)
+                .SelectMany(q => q.Species).Distinct().ToArray();
+
         public IEnumerable<(int X, int Z)> HuntSpots(GameMap map)
         {
             foreach (var q in All.Where(q => q.Goal == QuestGoal.Wilds && q.Species != null && Taken(q) && !Paid(q) && Count(q) < q.Need))

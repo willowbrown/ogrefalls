@@ -184,6 +184,7 @@ namespace OgreFalls.World
             life.Me = Me;
             life.Slain = Slain;
             life.Killed = quests.Killed;
+            life.Hunted = quests.Hunted;
             Me.Data.Party ??= new System.Collections.Generic.List<Companion>();
             life.Party = Me.Data.Party;
             life.ShowDialog = box.Show;

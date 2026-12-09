@@ -262,6 +262,37 @@ namespace OgreFalls
             world.Enemies.Add(Bestiary.Make(def, x, z, danger > 14 ? Math.Max(0, danger - def.Level - 1) : 0));
         }
 
+        /// <summary>
+        /// Adds a creature of one of <paramref name="species"/> (the kinds an open hunting task names), on the right ground,
+        /// within reach of the player. Only the Isles' own kinds (ice wolves, yetis, raiders) are made this way; the
+        /// others turn up on their own. Returns false if there was nowhere to put one.
+        /// </summary>
+        public static bool SpawnHunted(GameMap world, Random rng, string[] species, int px, int pz, int minPlayerDist, int onlyContinent, int maxPlayerDist)
+        {
+            var key = species.Where(k => k is "icewolf" or "yeti" or "raider").OrderBy(_ => rng.Next()).FirstOrDefault();
+            if (key == null) return false;
+            var (x, z) = world.RandomTile(rng, (x, z) =>
+                ContinentOf(x) == onlyContinent &&
+                world.T[x, z] is Tile.Grass or Tile.Forest or Tile.Sand or Tile.Tundra or Tile.Snow or Tile.Ash &&
+                (key == "raider" || HabitatAt(world, x, z) == Habitat.Cold) &&
+                world.Places.All(p => Math.Abs(p.X - x) + Math.Abs(p.Z - z) > 6) &&
+                Math.Abs(px - x) + Math.Abs(pz - z) >= minPlayerDist && Math.Abs(px - x) + Math.Abs(pz - z) <= maxPlayerDist &&
+                !world.Enemies.Any(e => e.X == x && e.Z == z));
+            if (x < 0) return false;
+            var kind = Bestiary.Defs[key];
+            int bonus = Math.Max(0, DangerAt(world, x, z) - kind.Level);
+            world.Enemies.Add(Bestiary.Make(kind, x, z, bonus));
+            if (key != "yeti")   // wolves and raiders come in twos and threes
+                for (int k = 0, more = rng.Next(1, 3); k < 4 && more > 0; k++)
+                {
+                    int wx = x + Dirs.DX[k], wz = z + Dirs.DZ[k];
+                    if (!world.Walkable(wx, wz) || world.Enemies.Any(e => e.X == wx && e.Z == wz)) continue;
+                    world.Enemies.Add(Bestiary.Make(kind, wx, wz, bonus));
+                    more--;
+                }
+            return true;
+        }
+
         static void KeepLargestLandmass(GameMap m, int x0, int x1)
         {
             var comp = new int[W, H];
