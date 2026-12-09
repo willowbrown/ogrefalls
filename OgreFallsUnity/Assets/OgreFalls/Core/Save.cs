@@ -132,6 +132,29 @@ namespace OgreFalls
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
         }
 
+        /// <summary>The keyboard keys (keys.json): action name to key name.</summary>
+        public static Dictionary<string, string>? LoadKeys()
+        {
+            try
+            {
+                string p = Path.Combine(Dir, "keys.json");
+                return File.Exists(p) ? JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(p)) : null;
+            }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
+        }
+
+        public static bool SaveKeys(Dictionary<string, string> keys)
+        {
+            if (Off) return true;
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                File.WriteAllText(Path.Combine(Dir, "keys.json"), JsonConvert.SerializeObject(keys));
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+
         public static void SaveSettings(Settings s)
         {
             if (Off) return;

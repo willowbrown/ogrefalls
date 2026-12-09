@@ -71,6 +71,7 @@ namespace OgreFalls.World
             d.Options.Add(("Save now", () => Say(SaveGame() ? "Game saved." : "Couldn't save the game.")));
             d.Options.Add(("Controls", () => ShowControls(PauseMenu)));
             d.Options.Add(($"Display: {DisplayModeName} (F11 to switch)", () => { ToggleFullscreen(); PauseMenu(); }));
+            d.Options.Add(("Keyboard keys", () => KeysPage()));
             d.Options.Add(("Controller buttons", () => ControllerPage()));
             d.Options.Add(hosting ? ("Stop hosting co-op", () => { StopHosting(); Say("You are no longer hosting."); }) : ("Host co-op (a friend joins your party)", () => StartHosting()));
             d.Options.Add(("Title screen", () => { SaveGame(); NetShutdown(); TitleScreen(); }));
@@ -81,9 +82,9 @@ namespace OgreFalls.World
         void ShowControls(System.Action back)
         {
             var d = new Dialog { Title = "Controls", Pauses = true };
-            d.Lines.Add("WASD walk, mouse look, Space jump, E talk or use, left click attack, mouse wheel zoom.");
-            d.Lines.Add("T class ability, Z arrow, X fire scroll, C thunder scroll, Q frost scroll, F potion, G elixir.");
-            d.Lines.Add("H eat, R Scroll of Return, I character sheet, B bag, P party, M map ([ and ] zoom), Tab frees the mouse, Esc pause, V sound, - and = volume, F11 full screen, F12 screenshot.");
+            d.Lines.Add($"{keys.Name(KeyAction.Forward)} / {keys.Name(KeyAction.StepLeft)} / {keys.Name(KeyAction.Back)} / {keys.Name(KeyAction.StepRight)} walk (the arrow keys too), mouse look, {keys.Name(KeyAction.Jump)} jump, {keys.Name(KeyAction.Use)} talk or use, left click attack, mouse wheel zoom.");
+            d.Lines.Add($"{keys.Name(KeyAction.Ability)} class ability, {keys.Name(KeyAction.Arrow)} arrow, {keys.Name(KeyAction.FireScroll)} fire scroll, {keys.Name(KeyAction.ThunderScroll)} thunder scroll, {keys.Name(KeyAction.FrostScroll)} frost scroll, {keys.Name(KeyAction.Potion)} potion, {keys.Name(KeyAction.Elixir)} elixir.");
+            d.Lines.Add($"{keys.Name(KeyAction.Eat)} eat, {keys.Name(KeyAction.Recall)} Scroll of Return, {keys.Name(KeyAction.Stats)} character sheet, {keys.Name(KeyAction.Bag)} bag, {keys.Name(KeyAction.Party)} party, {keys.Name(KeyAction.Map)} map ([ and ] zoom), Tab frees the mouse, Esc pause, {keys.Name(KeyAction.Sound)} sound, - and = volume, F11 full screen, F12 screenshot. Change them under Keyboard keys in the pause menu.");
             d.Lines.Add("Controller: left stick walk (L3 auto-run), right stick look. " + string.Join(", ", PadMap.Order.Where(a => pads[a] != PadMap.NotSet).Select(a => $"{PadMap.ButtonName(pads[a])} {PadMap.Names[a].ToLowerInvariant()}")) + ". Change them under Controller buttons in the pause menu.");
             d.Options.Add(("Back", back));
             box.Show(d);

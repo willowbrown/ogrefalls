@@ -793,7 +793,13 @@ namespace OgreFalls.EditorTools
                     bool remapOk = player.PadButton(PadAction.Eat) == PadMap.LeftFaceUp && player.PadButton(PadAction.Elixir) == PadMap.NotSet;
                     player.ResetPad();
                     remapped = remapOk && player.PadButton(PadAction.Elixir) == PadMap.LeftFaceUp && player.PadButton(PadAction.Eat) == PadMap.NotSet;
+                    string keySwap = player.AssignKey(KeyAction.Eat, UnityEngine.InputSystem.Key.F);
+                    bool keysOk = player.KeyFor(KeyAction.Eat) == UnityEngine.InputSystem.Key.F && player.KeyFor(KeyAction.Potion) == UnityEngine.InputSystem.Key.H;
+                    player.ResetKeys();
+                    keysOk = keysOk && player.KeyFor(KeyAction.Eat) == UnityEngine.InputSystem.Key.H && player.KeyFor(KeyAction.Potion) == UnityEngine.InputSystem.Key.F;
+                    remapped = remapped && keysOk;
                     Log($"controller: {swapped} Reset: {remapped}");
+                    Log($"keys: {keySwap} Reset: {keysOk}");
                     menus = sheet.Lines.Count > 3 && frozen && !player.IsFrozen;
                     Log($"menus: sheet \"{sheet.Title}\" with {sheet.Lines.Count} lines, first \"{sheet.Lines[0]}\"; paused {frozen}, resumed {!player.IsFrozen}");
                 }

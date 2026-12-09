@@ -440,7 +440,7 @@ namespace OgreFalls.World
 
             if (kb != null && kb.f1Key.wasPressedThisFrame) SetFlying(!flying);
             if (kb != null && kb.f12Key.wasPressedThisFrame) Screenshot();
-            if (kb != null && box.Open == null && kb.vKey.wasPressedThisFrame) { Sounds.Toggle(); settings.Sound = Sounds.Mode; Storage.SaveSettings(settings); Say("Sound: " + Sounds.ModeName + "."); }
+            if (kb != null && box.Open == null && keys.Pressed(kb, KeyAction.Sound)) { Sounds.Toggle(); settings.Sound = Sounds.Mode; Storage.SaveSettings(settings); Say("Sound: " + Sounds.ModeName + "."); }
             if (kb != null && box.Open == null && (kb.minusKey.wasPressedThisFrame || kb.equalsKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame))
             {
                 Sounds.Louder(kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame ? -10 : 10);
@@ -451,7 +451,7 @@ namespace OgreFalls.World
             }
             if (flying) { figure?.Animate(0f, dt); return; }
 
-            if (PadListen(kb, pad)) return;
+            if (PadListen(kb, pad) || KeyListen(kb)) return;
             if (Prompting) { SetCursor(false); return; }
             bool wasOpen = box.Open != null;
             bool menu = box.Input(kb, pad);
@@ -465,7 +465,7 @@ namespace OgreFalls.World
             {
                 HandleMouse(mouse);
                 TurnKeys(kb, pad, dt);
-                if (kb != null && kb.spaceKey.wasPressedThisFrame && time - jumpAt >= JumpAir) jumpAt = time;
+                if (keys.Pressed(kb, KeyAction.Jump) && time - jumpAt >= JumpAir) jumpAt = time;
                 if (guest)
                 {
                     if (!meFallen) Movement(kb, pad, dt);
@@ -474,30 +474,30 @@ namespace OgreFalls.World
                 else if (!IsDead)
                 {
                     Movement(kb, pad, dt);
-                    bool use = (kb != null && kb.eKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Use);
+                    bool use = (keys.Pressed(kb, KeyAction.Use)) || PadPressed(pad, PadAction.Use);
                     if (use && !Travelling) UseInFront();
                     bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && !cursorFree && !mouse.rightButton.isPressed)
                         || PadPressed(pad, PadAction.Attack);
                     if (attack) { if (Me.Class == PartyClass.Archer && Me.HasBow && Me.Arrows > 0) Shoot("arrow"); else Attack(); }
-                    bool drink = (kb != null && kb.fKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Potion);
+                    bool drink = (keys.Pressed(kb, KeyAction.Potion)) || PadPressed(pad, PadAction.Potion);
                     if (drink) Drink();
-                    bool bag = (kb != null && kb.bKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Bag);
+                    bool bag = (keys.Pressed(kb, KeyAction.Bag)) || PadPressed(pad, PadAction.Bag);
                     if (bag) trade.Bag();
-                    if (kb != null && kb.pKey.wasPressedThisFrame) trade.PartyMenu();
-                    if (kb != null && kb.mKey.wasPressedThisFrame) mapView.Cycle();
+                    if (keys.Pressed(kb, KeyAction.Party)) trade.PartyMenu();
+                    if (keys.Pressed(kb, KeyAction.Map)) mapView.Cycle();
                     if (kb != null && kb.rightBracketKey.wasPressedThisFrame) mapView.Zoom(1);
                     if (kb != null && kb.leftBracketKey.wasPressedThisFrame) mapView.Zoom(-1);
-                    if (kb != null && kb.iKey.wasPressedThisFrame) box.Show(CharacterSheet());
+                    if (keys.Pressed(kb, KeyAction.Stats)) box.Show(CharacterSheet());
                     if (kb != null)
                     {
-                        if (kb.zKey.wasPressedThisFrame) Shoot("arrow");
-                        if (kb.xKey.wasPressedThisFrame) Shoot("fire");
-                        if (kb.cKey.wasPressedThisFrame) Say(life?.CastThunder(pos));
-                        if (kb.qKey.wasPressedThisFrame) Say(life?.CastFrost(pos));
-                        if (kb.tKey.wasPressedThisFrame) Ability();
-                        if (kb.gKey.wasPressedThisFrame) Say(Me.DrinkElixir());
-                        if (kb.hKey.wasPressedThisFrame) Say(Me.Eat(life?.Party));
-                        if (kb.rKey.wasPressedThisFrame) ReadRecall();
+                        if (keys.Pressed(kb, KeyAction.Arrow)) Shoot("arrow");
+                        if (keys.Pressed(kb, KeyAction.FireScroll)) Shoot("fire");
+                        if (keys.Pressed(kb, KeyAction.ThunderScroll)) Say(life?.CastThunder(pos));
+                        if (keys.Pressed(kb, KeyAction.FrostScroll)) Say(life?.CastFrost(pos));
+                        if (keys.Pressed(kb, KeyAction.Ability)) Ability();
+                        if (keys.Pressed(kb, KeyAction.Elixir)) Say(Me.DrinkElixir());
+                        if (keys.Pressed(kb, KeyAction.Eat)) Say(Me.Eat(life?.Party));
+                        if (keys.Pressed(kb, KeyAction.Recall)) ReadRecall();
                     }
                     if (PadPressed(pad, PadAction.Skill)) Ability();
                     if (PadPressed(pad, PadAction.Arrow)) Shoot("arrow");
@@ -684,8 +684,8 @@ namespace OgreFalls.World
             float fwd = 0f, side = 0f;
             if (kb != null)
             {
-                fwd = (kb.wKey.isPressed || kb.upArrowKey.isPressed || autoRun ? 1f : 0f) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f);
-                side = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+                fwd = (keys.Held(kb, KeyAction.Forward) || kb.upArrowKey.isPressed || autoRun ? 1f : 0f) - (keys.Held(kb, KeyAction.Back) || kb.downArrowKey.isPressed ? 1f : 0f);
+                side = (keys.Held(kb, KeyAction.StepRight) ? 1f : 0f) - (keys.Held(kb, KeyAction.StepLeft) ? 1f : 0f);
             }
             else if (autoRun) fwd = 1f;
             // The left stick walks too, slowly if pushed gently.
@@ -1054,7 +1054,7 @@ namespace OgreFalls.World
             if (time < messageUntil && message.Length > 0) Label(new Rect(0, Screen.height - h * 2.2f, Screen.width, h), message);
             if (time < hintUntil && !flying)
                 Label(new Rect(0, h * 0.4f, Screen.width, h * 1.6f),
-                    "WASD walk · mouse look · left click attack · T ability · Z arrow · X/C/Q scrolls · F potion · B bag · I character · P party · Esc pause · M map · Space jump · E talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
+                    $"{keys.Name(KeyAction.Forward)}{keys.Name(KeyAction.StepLeft)}{keys.Name(KeyAction.Back)}{keys.Name(KeyAction.StepRight)} walk · mouse look · left click attack · {keys.Name(KeyAction.Ability)} ability · {keys.Name(KeyAction.Arrow)} arrow · {keys.Name(KeyAction.FireScroll)}/{keys.Name(KeyAction.ThunderScroll)}/{keys.Name(KeyAction.FrostScroll)} scrolls · {keys.Name(KeyAction.Potion)} potion · {keys.Name(KeyAction.Bag)} bag · {keys.Name(KeyAction.Stats)} character · {keys.Name(KeyAction.Party)} party · Esc pause · {keys.Name(KeyAction.Map)} map · {keys.Name(KeyAction.Jump)} jump · {keys.Name(KeyAction.Use)} talk/use · wheel zoom · Tab frees the mouse · F1 free camera");
             if (Me != null && life != null)
             {
                 var w = world.Map;

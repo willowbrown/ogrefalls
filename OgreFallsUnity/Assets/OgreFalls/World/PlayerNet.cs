@@ -592,17 +592,17 @@ namespace OgreFalls.World
         void GuestKeys(Keyboard kb, Mouse mouse, Gamepad pad)
         {
             if (meFallen) return;
-            bool use = (kb != null && kb.eKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Use);
+            bool use = (keys.Pressed(kb, KeyAction.Use)) || PadPressed(pad, PadAction.Use);
             if (use) GuestUseInFront();
             bool attack = (mouse != null && mouse.leftButton.wasPressedThisFrame && !cursorFree && !mouse.rightButton.isPressed) || PadPressed(pad, PadAction.Attack);
             if (attack) GuestMelee();
-            if ((kb != null && kb.fKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Potion)) GuestSend(new NetCmd { Kind = "potion" });
-            if ((kb != null && kb.zKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Arrow)) GuestShootCmd("shoot");
-            if ((kb != null && kb.tKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Skill)) GuestShootCmd("ability");
-            if (kb != null && kb.pKey.wasPressedThisFrame) trade.PartyMenu();
-            if ((kb != null && kb.mKey.wasPressedThisFrame) || PadPressed(pad, PadAction.Map)) mapView.Cycle();
-            if (kb != null && (kb.gKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame
-                               || kb.rKey.wasPressedThisFrame || kb.bKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame || kb.hKey.wasPressedThisFrame))
+            if ((keys.Pressed(kb, KeyAction.Potion)) || PadPressed(pad, PadAction.Potion)) GuestSend(new NetCmd { Kind = "potion" });
+            if ((keys.Pressed(kb, KeyAction.Arrow)) || PadPressed(pad, PadAction.Arrow)) GuestShootCmd("shoot");
+            if ((keys.Pressed(kb, KeyAction.Ability)) || PadPressed(pad, PadAction.Skill)) GuestShootCmd("ability");
+            if (keys.Pressed(kb, KeyAction.Party)) trade.PartyMenu();
+            if ((keys.Pressed(kb, KeyAction.Map)) || PadPressed(pad, PadAction.Map)) mapView.Cycle();
+            if (kb != null && (keys.Pressed(kb, KeyAction.Elixir) || keys.Pressed(kb, KeyAction.FireScroll) || keys.Pressed(kb, KeyAction.ThunderScroll) || keys.Pressed(kb, KeyAction.FrostScroll)
+                               || keys.Pressed(kb, KeyAction.Recall) || keys.Pressed(kb, KeyAction.Bag) || keys.Pressed(kb, KeyAction.Stats) || keys.Pressed(kb, KeyAction.Eat)))
                 Say("Scrolls, elixirs, food and the bag are carried by the party leader.");
         }
 
@@ -671,9 +671,10 @@ namespace OgreFalls.World
         {
             var d = new Dialog { Title = "Co-op" };
             d.Lines.Add($"You are playing in {leader?.Name ?? "your friend"}'s party. Their game is the one that is saved; the game keeps running while this menu is open.");
-            d.Lines.Add("WASD move, mouse look, left click attack, T class skill, Z arrow, F party potion, E talk or open doors.");
+            d.Lines.Add($"{keys.Name(KeyAction.Forward)}{keys.Name(KeyAction.StepLeft)}{keys.Name(KeyAction.Back)}{keys.Name(KeyAction.StepRight)} move, mouse look, left click attack, {keys.Name(KeyAction.Ability)} class skill, {keys.Name(KeyAction.Arrow)} arrow, {keys.Name(KeyAction.Potion)} party potion, {keys.Name(KeyAction.Use)} talk or open doors.");
             d.Options.Add(("Resume", null));
             d.Options.Add(($"Display: {DisplayModeName} (F11 to switch)", () => { ToggleFullscreen(); GuestPauseMenu(); }));
+            d.Options.Add(("Keyboard keys", () => KeysPage()));
             d.Options.Add(("Controller buttons", () => ControllerPage()));
             d.Options.Add(("Leave the game", LeaveGame));
             box.Show(d);

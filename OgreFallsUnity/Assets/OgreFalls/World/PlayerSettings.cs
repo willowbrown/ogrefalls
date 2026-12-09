@@ -12,6 +12,9 @@ namespace OgreFalls.World
     public sealed partial class Player
     {
         readonly PadMap pads = new PadMap();
+        readonly KeyMap keys = new KeyMap();
+        KeyAction? keyListening;
+        int keyListenPage;
         PadAction? listening;
         float listenFrom, displayChangedAt = -10f, rumbleUntil, lastHurtSeen = -10f;
 
@@ -20,6 +23,7 @@ namespace OgreFalls.World
         void StartDisplay()
         {
             pads.Load();
+            keys.Load();
             if (Application.isBatchMode || Application.isEditor || System.Environment.GetCommandLineArgs().Contains("-autoshot") || System.Environment.GetCommandLineArgs().Contains("-coopshot")) return;
             SetFullscreen(settings.Fullscreen, save: false);
         }
@@ -117,5 +121,52 @@ namespace OgreFalls.World
         internal string AssignPad(PadAction a, int button) => pads.Assign(a, button);
         internal int PadButton(PadAction a) => pads[a];
         internal string ResetPad() => pads.Reset();
+
+        /// <summary>The Keyboard keys page, in two halves so it fits: pick an action, then press the key you want for it.</summary>
+        void KeysPage(int page = 0, string note = "")
+        {
+            var d = new Dialog { Title = $"Keyboard keys ({page + 1}/2)", Pauses = true };
+            d.Lines.Add("Pick an action, then press the key you want for it. The arrow keys, Page Up / Down, Home, [ ], - =, Tab, Enter, Esc and the F-keys keep their jobs.");
+            if (note != "") d.Lines.Add(note);
+            int half = (KeyMap.Order.Length + 1) / 2;
+            foreach (var a in KeyMap.Order.Skip(page * half).Take(half))
+            {
+                var act = a;
+                d.Options.Add(($"{KeyMap.Names[a]}:  {keys.Name(a)}{(keys.IsDefault(a) ? "" : "  (changed)")}", () => ListenKey(act, page)));
+            }
+            if (page == 0) d.Options.Add(("More keys...", () => KeysPage(1)));
+            else
+            {
+                d.Options.Add(("Reset all to defaults", () => KeysPage(1, keys.Reset())));
+                d.Options.Add(("Back", () => KeysPage(0)));
+            }
+            d.Options.Add(("Done", guest ? (System.Action)GuestPauseMenu : PauseMenu));
+            box.Show(d);
+        }
+
+        void ListenKey(KeyAction a, int page)
+        {
+            keyListening = a; keyListenPage = page;
+            listenFrom = Time.unscaledTime + 0.25f;   // so the press that chose the row isn't taken as the new key
+            box.Show(new Dialog { Title = "Press a key", Pauses = true, Big = true, Lines = { $"Press the key you want for \"{KeyMap.Names[a]}\".", "Esc cancels." } });
+        }
+
+        /// <summary>While waiting for a key on the Keyboard keys page: true if it took this frame's input.</summary>
+        bool KeyListen(Keyboard kb)
+        {
+            if (!(keyListening is KeyAction a)) return false;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame) { keyListening = null; KeysPage(keyListenPage, "Unchanged."); return true; }
+            if (Time.unscaledTime < listenFrom) return true;
+            var got = KeyMap.JustPressed(kb);
+            if (got == Key.None) return true;
+            keyListening = null;
+            KeysPage(keyListenPage, keys.Assign(a, got));
+            return true;
+        }
+
+        /// <summary>For tests: gives an action a key as the Keyboard keys page would.</summary>
+        internal string AssignKey(KeyAction a, Key key) => keys.Assign(a, key);
+        internal Key KeyFor(KeyAction a) => keys[a];
+        internal string ResetKeys() => keys.Reset();
     }
 }
