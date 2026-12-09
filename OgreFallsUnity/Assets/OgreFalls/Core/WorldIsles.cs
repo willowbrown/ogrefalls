@@ -163,13 +163,13 @@ namespace OgreFalls
             }
 
             // Towns, caves and dungeons. (In this first part of the expansion only the towns are open: see EnterPlace.)
-            Place Site(string name, PlaceKind kind, int i, int minDist, Func<int, int, bool> extra)
+            Place Site(string name, PlaceKind kind, int i, int minDist, Func<int, int, bool> extra, Func<int, int, bool>? loose = null)
             {
                 for (int relax = 0; relax < 8; relax++)
                 {
                     int need = Math.Max(2, minDist - relax);
                     var (x, z) = m.RandomTile(rng, (x, z) => isle[x, z] == i && IsLand(m.T[x, z]) && m.T[x, z] != Tile.Lava
-                        && !NearOcean(m, x, z, 1) && (relax >= 4 || extra(x, z))
+                        && !NearOcean(m, x, z, 1) && (relax >= 4 ? loose?.Invoke(x, z) ?? true : extra(x, z))
                         && m.Places.All(p => Math.Abs(p.X - x) + Math.Abs(p.Z - z) >= need)
                         && m.Landings.All(l => Math.Abs(l.DockX - x) + Math.Abs(l.DockZ - z) >= need));
                     if (x >= 0) { var p = AddPlace(m, name, kind, x, z, 2); p.Island = i; return p; }
@@ -189,11 +189,13 @@ namespace OgreFalls
                 return q;
             }
             bool ByRock(int x, int z) => Enumerable.Range(0, 4).Any(k => m.Get(x + Dirs.DX[k], z + Dirs.DZ[k]) is Tile.Mountain or Tile.Volcano);
+            // Towns keep clear of rock so they sit in the open, not inside a mountain.
+            bool InTheOpen(int x, int z) { for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (m.Get(x + dx, z + dz) is Tile.Mountain or Tile.Volcano) return false; return true; }
 
-            var frost = Site("Frostmere", PlaceKind.Town, Rimeholm, 6, (_, _) => true);
+            var frost = Site("Frostmere", PlaceKind.Town, Rimeholm, 6, InTheOpen, (x, z) => !ByRock(x, z));
             var icewell = Site("the Icewell Caverns", PlaceKind.Cave, Rimeholm, 7, ByRock);
             icewell.Levels = 3; icewell.Tier = 16;
-            var ember = Site("Emberwatch", PlaceKind.Town, Cinderreach, 6, (_, _) => true);
+            var ember = Site("Emberwatch", PlaceKind.Town, Cinderreach, 6, InTheOpen, (x, z) => !ByRock(x, z));
             var halls = Site("the Obsidian Halls", PlaceKind.Dungeon, Cinderreach, 7, (_, _) => true);
             halls.Levels = 4; halls.Tier = 19;
             var forge = Site("the Titan's Forge", PlaceKind.Dungeon, Kharun, 4, ByRock);
