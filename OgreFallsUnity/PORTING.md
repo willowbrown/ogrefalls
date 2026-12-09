@@ -114,8 +114,7 @@ hold it and push the right stick to zoom smoothly.
 `-executeMethod OgreFalls.EditorTools.PlayTest.Run` and no `-quit`, because it exits by itself. It checks the walk
 speed, a 90° turn, the jump height, and a 12-second walk that must never end up on a tile you can't walk on.
 
-Not yet:
-- No held weapons. (Controller buttons can be changed under Controller buttons in the pause menu.)
+Held weapons are in (`CharacterFigure.Hold`, for you and for the people and creatures that carry one). Controller buttons can be changed under Controller buttons in the pause menu.
 
 ## Towns, buildings, caves and dungeons (first pass, done)
 
@@ -183,8 +182,7 @@ things lying in a cave and a dungeon. The play test now also goes into a town an
 something in the dungeon (it must be picked up), and stands in a creature's sight (it must wake and come at least a
 square closer).
 
-Not yet:
-- Creatures vanish when they die (no death animation).
+Creatures flinch when hit and topple and sink when slain (`InhabitantsFalls.cs`).
 
 ## Fighting (first pass, done)
 
@@ -210,8 +208,7 @@ each class's starting kit from `Game.NewGame` if there is none). The rules are `
 blows took health off you. The health bar and floating numbers are drawn with `OnGUI`, which the test pictures don't
 capture, so they've only been checked by reading the code.
 
-Not yet:
-- Enemies flinching or dying with an animation (they vanish).
+The flinch and the death fall are in (see People, items and creatures). Like the health bar, they have only been checked by reading the code.
 
 ## Saving, the bag and shops (first pass, done)
 
@@ -240,10 +237,7 @@ and written back unchanged.
 rests at an inn (healed, charged, one save written), checks that the save would read back the same through JSON,
 buys a potion at a general store, and opens the bag with B.
 
-Not yet:
-- Haggling, loyal-customer discounts and the keepers' chatter (`ShopTalk.cs`); the Blessing of Valor (not offered).
-- Food and gems (`GameGoods.cs`): they're kept and shown in the bag, but you can't eat, buy or sell them.
-- The Scroll of Return can't be read yet, and the bag is a list, not the raylib game's grid of icons.
+Since this first pass: haggling, loyal-customer discounts and the keepers' chatter (`TradeTalk.cs`), the temple's Blessing of Valor, food (eat with H, buy at inns) and gems (sell to any merchant), the Scroll of Return (R) and the bag as a grid of icons (`BagIcons.cs`) are all in.
 
 ## Bows, spells and scrolls (first pass, done)
 
@@ -273,10 +267,13 @@ arrow and scroll must be used up.
 Not yet:
 - Not checked by the test: thunder and frost scrolls, a cleric's Heal, and creatures' shots at you (the code is
   ported, but no test or screenshot covers them yet).
-- Arrows and fireballs are plain shapes (an arrow is a thin stick, a fireball a glowing ball).
-- Aiming has no auto-aim: small creatures close by can be under the crosshair. Raise or lower it with the mouse
-  or Page Up and Page Down.
-- The Scroll of Return (R).
+
+Since this first pass (written without Unity to hand, so not yet seen in the editor):
+- **Auto-aim:** `Inhabitants.AimedFoe` now measures how close any part of a creature, feet to head, passes to the camera's
+  ray, and accepts it within its body plus a quarter of a square plus 5° of spread. Small creatures close by or at your
+  feet are no longer missed. A creature the ray passes through always wins over one it only passes near.
+- **Arrows and fireballs:** an arrow is a wooden shaft, a steel point and crossed fletching (`MakeArrow`); fireballs and
+  bolts have a white-hot core and a tapering tail of flame (`AddFlame`).
 
 ## Bosses (first pass, done)
 
@@ -460,7 +457,7 @@ sees to its log at 30 s, and quits at 40 s.
 
 ## What's left
 
-1. **Look:** the "look: still to do" list above, and held weapons.
+1. **Look:** the "look: still to do" list above.
 2. **Characters:** `Voxel` (the classic figures), and fighting moves beyond the one attack clip.
 3. **Co-op:** shops for the friend, shots and flashes in the snapshot, and a check against 6.0.1.
 4. **Mac:** the build, the voices (`say`) and co-op haven't been tried on a Mac yet.

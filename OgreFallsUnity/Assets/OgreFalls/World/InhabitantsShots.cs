@@ -36,7 +36,7 @@ namespace OgreFalls.World
         static Material ShotMat(string kind)
         {
             if (shotMats.TryGetValue(kind, out var m) && m != null) return m;
-            bool glow = kind is "fireball" or "bolt" or "web";
+            bool glow = kind is "fireball" or "bolt" or "web" or "core" or "boltcore";
             m = new Material(Shader.Find(glow ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit")) { name = "Shot " + kind };
             var c = kind switch
             {
@@ -44,9 +44,14 @@ namespace OgreFalls.World
                 "bolt" => new Color(1.2f, 0.5f, 2.4f),
                 "web" => new Color(0.6f, 1.6f, 0.4f),
                 "boulder" => new Color(0.42f, 0.4f, 0.38f),
+                "core" => new Color(3.2f, 2.7f, 1.4f),            // a fireball's white-hot heart
+                "boltcore" => new Color(2.6f, 2.2f, 3.4f),
+                "arrowhead" => new Color(0.72f, 0.74f, 0.78f),
+                "fletch" => new Color(0.92f, 0.9f, 0.82f),
                 _ => new Color(0.45f, 0.32f, 0.2f),   // an arrow's shaft
             };
             m.SetColor("_BaseColor", c);
+            if (kind == "arrowhead") { m.SetFloat("_Metallic", 0.8f); m.SetFloat("_Smoothness", 0.65f); }
             shotMats[kind] = m;
             return m;
         }
@@ -55,14 +60,19 @@ namespace OgreFalls.World
         {
             var d = toward - from;
             if (d.sqrMagnitude < 1e-4f) d = Vector3.forward;
-            var go = GameObject.CreatePrimitive(kind == "arrow" ? PrimitiveType.Cube : PrimitiveType.Sphere);
-            Object.DestroyImmediate(go.GetComponent<Collider>());
+            GameObject go;
+            if (kind == "arrow") go = MakeArrow();
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.localScale = Vector3.one * size * 0.5f;
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterial = ShotMat(kind);
+                r.shadowCastingMode = kind == "boulder" ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            }
             go.name = kind;
             go.transform.SetParent(root, false);
-            go.transform.localScale = kind == "arrow" ? new Vector3(0.025f, 0.025f, 0.5f) : Vector3.one * size * 0.5f;
-            var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = ShotMat(kind);
-            r.shadowCastingMode = kind == "boulder" ? ShadowCastingMode.On : ShadowCastingMode.Off;
             if (kind is "fireball" or "bolt")
             {
                 var l = new GameObject("Glow").AddComponent<Light>();
@@ -74,8 +84,85 @@ namespace OgreFalls.World
             }
             var s = new Shot { Pos = from, Vel = d.normalized * speed, Life = range / speed, Hostile = hostile, Go = go };
             go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(s.Vel));
+            if (kind is "fireball" or "bolt") AddFlame(go, kind, size);   // after it is in place, so the trail starts here
             shots.Add(s);
             return s;
+        }
+
+        // ------------------------------------------------------------------ how shots look
+
+        /// <summary>One piece of a shot: a primitive (no collider) in the shot's material.</summary>
+        static void Part(Transform parent, PrimitiveType type, string kind, Vector3 pos, Quaternion rot, Vector3 scale)
+        {
+            var p = GameObject.CreatePrimitive(type);
+            Object.DestroyImmediate(p.GetComponent<Collider>());
+            p.transform.SetParent(parent, false);
+            p.transform.localPosition = pos;
+            p.transform.localRotation = rot;
+            p.transform.localScale = scale;
+            var r = p.GetComponent<MeshRenderer>();
+            r.sharedMaterial = ShotMat(kind);
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        static Mesh arrowHeadMesh;
+
+        /// <summary>A four-sided steel point along +z: 0.12 long, 0.06 across at its base, which is at z = 0.</summary>
+        static Mesh ArrowHead()
+        {
+            if (arrowHeadMesh != null) return arrowHeadMesh;
+            const float w = 0.03f, l = 0.12f;
+            var a = new Vector3(-w, -w, 0f); var b = new Vector3(w, -w, 0f);
+            var c = new Vector3(w, w, 0f); var d = new Vector3(-w, w, 0f);
+            var tip = new Vector3(0f, 0f, l);
+            // Each triangle has its own vertices, so every face is lit flat; the winding puts every front face outward.
+            var corners = new[] { a, b, tip, b, c, tip, c, d, tip, d, a, tip, a, d, c, a, c, b };
+            var tris = new int[corners.Length];
+            for (int i = 0; i < tris.Length; i++) tris[i] = i;
+            var m = new Mesh { name = "Arrowhead", vertices = corners, triangles = tris };
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return arrowHeadMesh = m;
+        }
+
+        /// <summary>An arrow along +z, about half a square long: a wooden shaft, a steel point and crossed fletching.</summary>
+        static GameObject MakeArrow()
+        {
+            var go = new GameObject("arrow");
+            // A cylinder primitive stands along y and is 2 tall, so turn it onto z and scale y to half the length.
+            Part(go.transform, PrimitiveType.Cylinder, "arrow", new Vector3(0f, 0f, -0.06f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.022f, 0.18f, 0.022f));
+            var head = new GameObject("Head");
+            head.transform.SetParent(go.transform, false);
+            head.transform.localPosition = new Vector3(0f, 0f, 0.12f);
+            head.AddComponent<MeshFilter>().sharedMesh = ArrowHead();
+            var hr = head.AddComponent<MeshRenderer>();
+            hr.sharedMaterial = ShotMat("arrowhead");
+            hr.shadowCastingMode = ShadowCastingMode.Off;
+            Part(go.transform, PrimitiveType.Cube, "fletch", new Vector3(0f, 0f, -0.2f), Quaternion.identity, new Vector3(0.1f, 0.004f, 0.08f));
+            Part(go.transform, PrimitiveType.Cube, "fletch", new Vector3(0f, 0f, -0.2f), Quaternion.identity, new Vector3(0.004f, 0.1f, 0.08f));
+            return go;
+        }
+
+        /// <summary>A white-hot heart inside a fireball or bolt, and a tapering tail of flame behind it.</summary>
+        static void AddFlame(GameObject go, string kind, float size)
+        {
+            var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Object.DestroyImmediate(core.GetComponent<Collider>());
+            core.name = "Core";
+            core.transform.SetParent(go.transform, false);
+            core.transform.localScale = Vector3.one * 0.55f;
+            var cr = core.GetComponent<MeshRenderer>();
+            cr.sharedMaterial = ShotMat(kind == "fireball" ? "core" : "boltcore");
+            cr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var trail = go.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = ShotMat(kind);
+            trail.time = 0.28f;
+            trail.startWidth = size * 0.45f;
+            trail.endWidth = 0f;
+            trail.minVertexDistance = 0.05f;
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.Clear();
         }
 
         /// <summary>A short burst of light where something lands.</summary>
@@ -214,12 +301,15 @@ namespace OgreFalls.World
         }
 
         /// <summary>
-        /// The foe the crosshair is on: one the camera's ray passes through, or else the one nearest the middle of the
-        /// screen within <paramref name="coneDeg"/> degrees (a little help with aiming), that nothing solid hides.
+        /// The foe the crosshair is on (auto-aim): one the camera's ray passes through, or else the one whose body
+        /// passes nearest the ray, within a little help that grows with distance (<paramref name="coneDeg"/> degrees,
+        /// plus a quarter of a square so small creatures close by or at your feet aren't missed), that nothing solid
+        /// hides. Every part of the body from feet to head counts, not only the chest.
         /// </summary>
         public Enemy AimedFoe(Vector3 eye, Vector3 dir, float range, float coneDeg = 5f)
         {
             dir.Normalize();
+            float spread = Mathf.Tan(coneDeg * Mathf.Deg2Rad);
             Enemy best = null;
             float bestScore = float.MaxValue;
             foreach (var f in foes)
@@ -229,13 +319,26 @@ namespace OgreFalls.World
                 var to = chest - eye;
                 float d = to.magnitude;
                 if (d > range || d < 0.3f) continue;
-                bool through = RayCylinder(eye, dir, FootOf(f.E), Radius(f.E) + 0.1f, Mathf.Max(0.4f, f.E.Def.Size)) >= 0f;
-                float ang = through ? 0f : Vector3.Angle(dir, to);
-                if (ang > coneDeg) continue;
+
+                // How near the body comes to the ray: five points from the feet to the head.
+                var foot = FootOf(f.E);
+                float height = Mathf.Max(0.4f, f.E.Def.Size);
+                float miss = float.MaxValue;
+                for (int k = 0; k <= 4; k++)
+                {
+                    var v = foot + Vector3.up * (height * k / 4f) - eye;
+                    float along = Vector3.Dot(v, dir);
+                    if (along < 0.3f) continue;   // behind you
+                    miss = Mathf.Min(miss, (v - dir * along).magnitude);
+                }
+                if (miss == float.MaxValue) continue;
+                float body = Radius(f.E) + 0.1f;
+                if (miss > body + 0.25f + d * spread) continue;
+
                 bool hidden = false;
                 for (float t = 0.3f; t < d - 0.3f && !hidden; t += 0.1f) hidden = Solid(eye + to / d * t);
                 if (hidden) continue;
-                float score = ang * 4f + d * 0.05f;
+                float score = Mathf.Max(0f, miss - body) * 4f + d * 0.05f;   // one the ray passes through always beats one it only passes near
                 if (score < bestScore) { bestScore = score; best = f.E; }
             }
             return best;
