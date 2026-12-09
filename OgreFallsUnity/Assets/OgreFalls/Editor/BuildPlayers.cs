@@ -15,6 +15,7 @@ namespace OgreFalls.EditorTools
         public static void Run()
         {
             SetupProject.MakeMaterials();   // keeps the shaders the game finds by name
+            SetAppIcon();
             AssetDatabase.SaveAssets();
             bool ok = Build(BuildTarget.StandaloneWindows64, "Builds/Windows/OgreFalls.exe");
             if (BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
@@ -25,6 +26,24 @@ namespace OgreFalls.EditorTools
             }
             else Debug.Log("OgreFalls build: no Mac Build Support module installed, so no Mac player.");
             if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        const string IconPath = "Assets/OgreFalls/Settings/AppIcon.png";
+
+        /// <summary>The game's icon (the same picture as the raylib version's) for the Windows exe and the Mac app; without it the Mac app shows a blank square.</summary>
+        static void SetAppIcon()
+        {
+            var imp = AssetImporter.GetAtPath(IconPath) as TextureImporter;
+            if (imp == null) { Debug.LogWarning("OgreFalls build: no " + IconPath + ", so no app icon."); return; }
+            imp.textureType = TextureImporterType.Default;
+            imp.npotScale = TextureImporterNPOTScale.None;
+            imp.mipmapEnabled = false;
+            imp.isReadable = true;
+            imp.textureCompression = TextureImporterCompression.Uncompressed;
+            imp.SaveAndReimport();
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { tex }, IconKind.Any);   // the default icon
+            Debug.Log("OgreFalls build: app icon set.");
         }
 
         static bool Build(BuildTarget target, string path)
