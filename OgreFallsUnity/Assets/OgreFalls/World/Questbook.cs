@@ -404,6 +404,18 @@ namespace OgreFalls.World
         }
 
         /// <summary>
+        /// Where the creatures are that your open "slay them in the wilds" tasks name (ice wolves, yetis, ogres...): every one of
+        /// those kinds alive on the quest's land, so the map can show where to hunt. Tasks that name no kind give none.
+        /// </summary>
+        public IEnumerable<(int X, int Z)> HuntSpots(GameMap map)
+        {
+            foreach (var q in All.Where(q => q.Goal == QuestGoal.Wilds && q.Species != null && Taken(q) && !Paid(q) && Count(q) < q.Need))
+                foreach (var e in map.Enemies)
+                    if (q.Species.Contains(e.Def.Key) && WorldGen.ContinentOf(e.X) == q.Continent)
+                        yield return (e.X, e.Z);
+        }
+
+        /// <summary>
         /// Every task you've taken and not been paid for, for the map: where to go (the cave, dungeon or port; or the town to
         /// go back to once it's done, or null in the wilds, which have no one place) and a line saying what to do.
         /// </summary>

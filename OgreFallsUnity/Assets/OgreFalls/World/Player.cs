@@ -1063,6 +1063,7 @@ namespace OgreFalls.World
                     Places = w.Places.Where(p => w.Explored[p.X, p.Z] || Me.Flags.Contains("told:" + p.Key)),
                     Goal = quests.MarkedGoal(),
                     Tasks = quests.Tasks().ToList(),
+                    Hunt = quests.HuntSpots(w).ToList(),
                     Foes = life.SeenFoes(pos),
                     Party = Me.Data.Party.Select(c => (c.X, c.Z)),
                 };

@@ -112,7 +112,8 @@ namespace OgreFalls.World
         {
             public IEnumerable<Place> Places;   // the world's places you know
             public Place Goal;                  // the one townsfolk sent you to, or null
-            public List<(Place Where, string Line, bool Ready)> Tasks;   // your open tasks: where to go (null in the wilds), and what to do
+            public List<(int x, int z)> Hunt;   // the creatures your open hunting tasks name, wherever they are on the land
+            public List<(Place Where, string Line, bool Ready)> Tasks;  // your open tasks: where to go (null in the wilds), and what to do
             public IEnumerable<(int x, int z, bool boss)> Foes;
             public IEnumerable<(int x, int z)> Party;
         }
@@ -212,6 +213,10 @@ namespace OgreFalls.World
                     GUI.Label(lr, text, listStyle);
                 }
             }
+            // The creatures a hunting task is after: a cyan square on each, so you can see where to go (red dots show over them once seen).
+            if (world && marks.Hunt != null)
+                foreach (var (x, z) in marks.Hunt)
+                    if (x >= xs && x < xe) Dot(x, z, new Color(0.3f, 0.9f, 1f), mark * 1.4f);
             if (marks.Foes != null) foreach (var (x, z, boss) in marks.Foes) Dot(x, z, boss ? new Color(1f, 0.6f, 0.2f) : new Color(0.9f, 0.2f, 0.2f));
             if (marks.Party != null) foreach (var (x, z) in marks.Party) Dot(x, z, new Color(0.47f, 0.9f, 0.47f));
 
