@@ -177,8 +177,9 @@ namespace OgreFalls.World
             }
             else
             {
-                // A little bell turret over the temple's door end.
-                var bt = new Vector3(cx, top + span * 0.5f, z1 - 0.4f);
+                // A little bell turret standing on the ridge: over the door end, or above the door when the ridge runs sideways to it.
+                var bt = ridgeX ? new Vector3(Mathf.Clamp(bd.DoorX, x0 + 0.5f, x1 - 0.5f), top + span * 0.5f, cz)
+                                : new Vector3(cx, top + span * 0.5f, z1 - 0.4f);
                 b.Box(WorldSites.Stone, bt + Vector3.up * 0.2f, new Vector3(0.36f, 0.5f, 0.36f));
                 b.Roof(WorldSites.RoofTiles, bt + Vector3.up * 0.45f, 0.46f, 0.42f, 0.35f);
             }
