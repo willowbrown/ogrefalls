@@ -183,7 +183,7 @@ static partial class WorldGen
         // Towns keep clear of rock so they sit in the open, not inside a mountain.
         bool InTheOpen(int x, int z) { for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (m.Get(x + dx, z + dz) is Tile.Mountain or Tile.Volcano) return false; return true; }
 
-        // Whatever the placement had to settle for, a town always gets open ground: rock within two tiles is levelled.
+        // Whatever the placement had to settle for, a town (and the Titan's Forge) always gets open ground: rock within two tiles is levelled.
         Place Clearing(Place t)
         {
             var ground = t.Island == Rimeholm ? (Coldness(t.X, t.Z, seed) > 0.22f ? Tile.Snow : Tile.Tundra) : Tile.Ash;
@@ -197,7 +197,7 @@ static partial class WorldGen
         var ember = Clearing(Site("Emberwatch", PlaceKind.Town, Cinderreach, 6, InTheOpen, (x, z) => !ByRock(x, z)));
         var halls = Site("the Obsidian Halls", PlaceKind.Dungeon, Cinderreach, 7, (_, _) => true);
         halls.Levels = 4; halls.Tier = 19;
-        var forge = Site("the Titan's Forge", PlaceKind.Dungeon, Kharun, 4, ByRock);
+        var forge = Clearing(Site("the Titan's Forge", PlaceKind.Dungeon, Kharun, 4, ByRock));   // it stands at the foot of the rock, not inside it
         forge.Levels = 5; forge.Tier = 22;
 
         // Roads from each jetty to the island's town, and on to its cave or dungeon.
