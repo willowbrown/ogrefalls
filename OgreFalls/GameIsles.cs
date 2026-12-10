@@ -249,6 +249,8 @@ partial class Game
                 for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
                     if (after.Get(t.X + dx, t.Z + dz) is Tile.Mountain or Tile.Volcano) Fail($"seed {s}: {t.Name} sits beside a mountain at {dx},{dz}");
             var tf = isles.First(p => p.Name == "the Titan's Forge");
+            for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++)
+                if (after.Get(tf.X + dx, tf.Z + dz) == Tile.Mountain) Fail($"seed {s}: mountain {dx},{dz} from the Titan's Forge");
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
                 if (after.Get(tf.X + dx, tf.Z + dz) is Tile.Mountain or Tile.Volcano) Fail($"seed {s}: the Titan's Forge is inside rock at {dx},{dz}");
             var gull = isles.FirstOrDefault(p => p.IsPort);
