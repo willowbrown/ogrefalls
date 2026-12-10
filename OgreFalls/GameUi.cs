@@ -252,7 +252,7 @@ partial class Game
         if (map == world) { bool isles = WorldGen.ContinentOf(px) == 2; xs = isles ? WorldGen.MainW : 0; xe = isles ? map.W : WorldGen.MainW; }
 
         // The window: big in the middle of the screen, or in the top right corner; never bigger than the map.
-        int maxW = bigMap ? ScreenW - 120 : 420, maxH = bigMap ? ScreenH - 96 - 90 : 300;
+        int maxW = bigMap ? ScreenW - 120 : 520, maxH = bigMap ? ScreenH - 96 - 90 : 380;
         int vw = Math.Min(maxW, (xe - xs) * cs), vh = Math.Min(maxH, map.H * cs);
         int wx = bigMap ? (ScreenW - vw) / 2 : ScreenW - vw - 14, wy = bigMap ? 60 : 54;
         mapRect = new Rectangle(wx - 5, wy - 5, vw + 10, vh + 10);
@@ -294,10 +294,10 @@ partial class Game
             Cell(c.X, c.Z, cs, C(120, 230, 120));
         if (IsGuest && joined) Cell(MathF.Round(hostTo.X), MathF.Round(hostTo.Y), cs, C(255, 255, 255), 1); // the leader
 
-        // The names of the places you know: every place on the big map, just the towns on the small one.
+        // The names of the places you know, on both maps.
         if (map == world && (!bigMap || cs >= 4))
             foreach (var p in world.Places)
-                if ((bigMap || p.Kind == PlaceKind.Town) && p.X >= xs && p.X < xe && InView(p.X, p.Z) && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
+                if (p.X >= xs && p.X < xe && InView(p.X, p.Z) && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
                 {
                     int fs = bigMap ? 14 : 12;
                     int lx = (int)(wx + (p.X - camX) * cs + cs + 4), ly = (int)(wy + (p.Z - camZ) * cs + cs / 2f - fs / 2f);

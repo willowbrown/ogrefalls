@@ -130,7 +130,7 @@ namespace OgreFalls.World
             bool world = map.Key == "world";
             if (world) { bool isles = WorldGen.ContinentOf(px) == 2; xs = isles ? WorldGen.MainW : 0; xe = isles ? map.W : WorldGen.MainW; }
 
-            float maxW = big ? Screen.width - 120 * scale : 420 * scale, maxH = big ? Screen.height - 186 * scale : 300 * scale;
+            float maxW = big ? Screen.width - 120 * scale : 520 * scale, maxH = big ? Screen.height - 186 * scale : 380 * scale;
             // Opening the big map zooms it so the whole land fills the window (zoom with [ and ] after that).
             if (big && fitBig)
             {
@@ -220,14 +220,14 @@ namespace OgreFalls.World
             if (marks.Foes != null) foreach (var (x, z, boss) in marks.Foes) Dot(x, z, boss ? new Color(1f, 0.6f, 0.2f) : new Color(0.9f, 0.2f, 0.2f));
             if (marks.Party != null) foreach (var (x, z) in marks.Party) Dot(x, z, new Color(0.47f, 0.9f, 0.47f));
 
-            // Names: every place on the big map, just the towns on the small one.
+            // Names of every place you know, on both maps.
             if (world && (!big || cs >= 4) && marks.Places != null)
             {
                 label ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
                 label.fontSize = Mathf.RoundToInt((big ? 14 : 12) * scale);
                 foreach (var p in marks.Places)
                 {
-                    if (p.X < xs || p.X >= xe || !InView(p.X, p.Z) || (!big && p.Kind != PlaceKind.Town)) continue;
+                    if (p.X < xs || p.X >= xe || !InView(p.X, p.Z)) continue;
                     float lx = wx + (p.X - camX) * cs + cs + 4, ly = wy + (p.Z - camZ) * cs + cs / 2f - label.fontSize * 0.6f;
                     if (lx > wx + vw - 20 || ly < wy || ly > wy + vh - label.fontSize) continue;
                     label.normal.textColor = new Color(0, 0, 0, 0.8f);
