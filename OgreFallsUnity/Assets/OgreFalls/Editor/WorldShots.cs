@@ -76,6 +76,22 @@ namespace OgreFalls.EditorTools
                         break;
                     }
 
+            // The Titan's Forge: the rock around it (tiles and ground height), then two views of it from the south-west and the south.
+            var forge = map.Places.Find(p => p.Name == "the Titan's Forge");
+            if (forge != null)
+            {
+                int rock = 0; float hf = shape.HeightAt(forge.X, forge.Z), hmax = hf;
+                for (int dx = -4; dx <= 4; dx++)
+                    for (int dz = -4; dz <= 4; dz++)
+                    {
+                        if (map.Get(forge.X + dx, forge.Z + dz) is Tile.Mountain or Tile.Volcano) rock++;
+                        hmax = Mathf.Max(hmax, shape.HeightAt(forge.X + dx, forge.Z + dz));
+                    }
+                Debug.Log($"OgreFalls: Titan's Forge at {forge.X},{forge.Z} (seed {seed}): {rock} rock tiles within 4, ground {hf:0.0} here, up to {hmax:0.0} within 4");
+                views.Add(("9-forge-close", G(forge.X - 3f, hf + 1.6f, forge.Z + 4f), G(forge.X, hf + 0.8f, forge.Z)));
+                views.Add(("9-forge-wide", G(forge.X, hf + 5f, forge.Z + 11f), G(forge.X, hf + 0.5f, forge.Z)));
+            }
+
             // You at the start, seen as the player camera sees you; then the four classes side by side.
             var figures = new List<CharacterFigure>();
             var player = Object.FindAnyObjectByType<Player>();
