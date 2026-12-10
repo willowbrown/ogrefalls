@@ -206,9 +206,9 @@ namespace OgreFalls
             var ember = Clearing(Site("Emberwatch", PlaceKind.Town, Cinderreach, 6, InTheOpen, (x, z) => !ByRock(x, z)));
             var halls = Site("the Obsidian Halls", PlaceKind.Dungeon, Cinderreach, 7, (_, _) => true);
             halls.Levels = 4; halls.Tier = 19;
-            // The forge keeps at least six tiles from the volcano, so the cone does not tower over it.
-        bool AwayFromCone(int x, int z) { var k = Isles[Kharun]; float ddx = x - MathF.Round(k.Cx), ddz = z - MathF.Round(k.Cz); return ddx * ddx + ddz * ddz >= 36f; }
-        var forge = Clearing(Site("the Titan's Forge", PlaceKind.Dungeon, Kharun, 4, (x, z) => ByRock(x, z) && AwayFromCone(x, z), AwayFromCone));
+            // The forge keeps at least six tiles from the volcano (the island has no room for more), so the cone does not tower over it.
+        bool AwayFromCone(int x, int z, float tiles) { var k = Isles[Kharun]; float ddx = x - MathF.Round(k.Cx), ddz = z - MathF.Round(k.Cz); return ddx * ddx + ddz * ddz >= tiles * tiles; }
+        var forge = Clearing(Site("the Titan's Forge", PlaceKind.Dungeon, Kharun, 4, (x, z) => AwayFromCone(x, z, 6f)));
             forge.Levels = 5; forge.Tier = 22;
             // The forge gets a wider clearing still: mountains rise steeply, so rock four tiles off would still tower over it. The volcano cone stays.
             for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++)

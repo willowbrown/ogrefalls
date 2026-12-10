@@ -154,8 +154,8 @@ namespace OgreFalls.World
             foreach (var v in volcanoes)
             {
                 float d = Vector2.Distance(new Vector2(x, z), v);
-                if (d > 4.5f) continue;
-                float cone = 9.5f * Mathf.Pow(1f - d / 4.5f, 1.35f) + (Noise.Fbm(x * 1.3f, z * 1.3f, seed + 31, 3) - 0.5f) * 0.5f;
+                if (d > 3.5f) continue;
+                float cone = 8.5f * Mathf.Pow(1f - d / 3.5f, 1.35f) + (Noise.Fbm(x * 1.3f, z * 1.3f, seed + 31, 3) - 0.5f) * 0.5f;
                 if (d < 0.9f) cone -= (0.9f - d) * 2.4f;   // the crater
                 h = Mathf.Max(h, cone);
             }
