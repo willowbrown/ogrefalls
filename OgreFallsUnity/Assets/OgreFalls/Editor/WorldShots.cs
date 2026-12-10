@@ -89,6 +89,8 @@ namespace OgreFalls.EditorTools
                     }
                 Debug.Log($"OgreFalls: Titan's Forge at {forge.X},{forge.Z} (seed {seed}): {rock} rock tiles within 4, ground {hf:0.0} here, up to {hmax:0.0} within 4");
                 views.Add(("9-forge-close", G(forge.X - 3f, hf + 1.6f, forge.Z + 4f), G(forge.X, hf + 0.8f, forge.Z)));
+                for (int zz = -5; zz <= 5; zz++) { var row = ""; for (int xx = -7; xx <= 7; xx++) row += xx == 0 && zz == 0 ? "F" : map.Get(forge.X + xx, forge.Z + zz) switch { Tile.Mountain => "M", Tile.Volcano => "V", Tile.Ash => ".", Tile.Lava => "~", Tile.Road => "=", Tile.Ocean => " ", _ => "?" }; Debug.Log("OgreFalls: forge map " + row); }
+                views.Add(("9-forge-top", G(forge.X, hf + 16f, forge.Z + 0.01f), G(forge.X, hf, forge.Z)));
                 views.Add(("9-forge-wide", G(forge.X, hf + 5f, forge.Z + 11f), G(forge.X, hf + 0.5f, forge.Z)));
             }
 
