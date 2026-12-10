@@ -1146,9 +1146,10 @@ namespace OgreFalls.World
                     markStyle.fontSize = Mathf.Max(12, size);
                     var r = new Rect(sp.x - size, Screen.height - sp.y - size * 1.6f, size * 2f, size * 1.6f);
                     markStyle.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
-                    GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), mark.ToString(), markStyle);
-                    markStyle.normal.textColor = mark == '?' ? new Color(0.55f, 0.9f, 0.47f) : new Color(1f, 0.82f, 0.3f);
-                    GUI.Label(r, mark.ToString(), markStyle);
+                    string shown = mark == 'q' ? "?" : mark.ToString();
+                    GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), shown, markStyle);
+                    markStyle.normal.textColor = mark == '?' ? new Color(0.55f, 0.9f, 0.47f) : mark == 'q' ? new Color(0.78f, 0.82f, 0.88f) : new Color(1f, 0.82f, 0.3f);
+                    GUI.Label(r, shown, markStyle);
                 }
                 float hurt = life.Time - life.YouHurtAt;
                 if (hurt < 0.35f || IsDead)

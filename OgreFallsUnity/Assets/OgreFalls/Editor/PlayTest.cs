@@ -172,7 +172,7 @@ namespace OgreFalls.EditorTools
                     bool offered = d != null && d.Options.Count > 0 && d.Options[0].Label == "I'll do it";
                     Log($"{giver.Name} ({before}): \"{title}\" {(d != null ? d.Lines[0] : "no dialog")}");
                     if (offered) player.ChooseOption(0);
-                    questTaken = before == '!' && offered && player.Me.Flags.Contains("quest:" + quest.Id) && book.Mark(giver) == ' ';
+                    questTaken = before == '!' && offered && player.Me.Flags.Contains("quest:" + quest.Id) && book.Mark(giver) == 'q';
                     Shot("play-5b-quest");
                     Goto(81);
                     return;
@@ -925,8 +925,8 @@ namespace OgreFalls.EditorTools
                     int gold = player.Me.Gold;
                     bool handed = book.DeliverLetter(null);
                     var paid = player.OpenDialog;
-                    letterOk = before == '!' && overHead && offered && after == ' ' && handed && player.Me.Gold == gold + q.Gold && book.Paid(q);
-                    marksOk = before == '!' && after == ' ' && overHead;
+                    letterOk = before == '!' && overHead && offered && after == 'q' && handed && player.Me.Gold == gold + q.Gold && book.Paid(q);
+                    marksOk = before == '!' && after == 'q' && overHead;
                     Log($"{asker.Name} ({before}, over their head {overHead}) offers \"{q.Title}\": taken {offered}, then ({after}); at {port.Name}'s inn: {(paid != null ? string.Join(" ", paid.Lines) : "nothing")}; gold {gold} -> {player.Me.Gold}");
                     while (player.OpenDialog != null) player.ChooseOption(0);
                     player.Me.Flags.Clear(); player.Me.Flags.UnionWith(flagsBefore);

@@ -94,12 +94,12 @@ namespace OgreFalls.World
 
         internal SideQuest QuestFor(Npc n) => QuestOf(n);
 
-        /// <summary>What to show over someone's head: '!' for a task to offer, '?' for a reward to collect, or nothing.</summary>
+        /// <summary>What to show over someone's head: '!' for a task to offer, '?' for a reward to collect, 'q' (a silver "?") for a task you have taken but not finished, or nothing.</summary>
         public char Mark(Npc n)
         {
             if (!(QuestOf(n) is SideQuest q) || Paid(q)) return ' ';
             if (Ready(q)) return '?';
-            return Taken(q) ? ' ' : '!';
+            return Taken(q) ? 'q' : '!';
         }
 
         string Text(SideQuest q, string text)

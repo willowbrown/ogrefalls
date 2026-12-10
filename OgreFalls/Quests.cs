@@ -357,15 +357,15 @@ partial class Game
         {
             if (QuestOf(n) is not { } q || QuestPaid(q)) continue;
             bool ready = QuestReady(q);
-            if (QuestTaken(q) && !ready) continue;
+            bool underway = QuestTaken(q) && !ready;   // taken but not finished: a silver "?"
             var at = Vector2.Lerp(n.From, n.To, Ease(npcAnim));
             if (Vector2.Distance(at, Me) > 16) continue;
             if (!OnScreen(new Vector3(at.X, 1.12f + MathF.Sin(time * 3f) * 0.04f, at.Y), out var s)) continue;
             float dist = Vector3.Distance(new Vector3(at.X, 1f, at.Y), camPos);
             int size = (int)Math.Clamp(260f / MathF.Max(dist, 0.5f), 28f, 64f);
-            string mark = ready ? "?" : "!";
+            string mark = ready || underway ? "?" : "!";
             TextCentered(mark, (int)s.X + 2, (int)s.Y - size + 2, size, C(0, 0, 0, 160));
-            TextCentered(mark, (int)s.X, (int)s.Y - size, size, ready ? C(140, 230, 120) : GoldC);
+            TextCentered(mark, (int)s.X, (int)s.Y - size, size, underway ? C(200, 210, 224) : ready ? C(140, 230, 120) : GoldC);
         }
     }
 }
