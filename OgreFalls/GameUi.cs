@@ -294,16 +294,17 @@ partial class Game
             Cell(c.X, c.Z, cs, C(120, 230, 120));
         if (IsGuest && joined) Cell(MathF.Round(hostTo.X), MathF.Round(hostTo.Y), cs, C(255, 255, 255), 1); // the leader
 
-        // Big map: the names of the places you know.
-        if (bigMap && map == world && cs >= 4)
+        // The names of the places you know: every place on the big map, just the towns on the small one.
+        if (map == world && (!bigMap || cs >= 4))
             foreach (var p in world.Places)
-                if (p.X >= xs && p.X < xe && InView(p.X, p.Z) && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
+                if ((bigMap || p.Kind == PlaceKind.Town) && p.X >= xs && p.X < xe && InView(p.X, p.Z) && (world.Explored[p.X, p.Z] || flags.Contains("told:" + p.Key)))
                 {
-                    int lx = (int)(wx + (p.X - camX) * cs + cs + 4), ly = (int)(wy + (p.Z - camZ) * cs + cs / 2f - 7);
-                    if (lx < wx + vw - 20 && ly > wy && ly < wy + vh - 14)
+                    int fs = bigMap ? 14 : 12;
+                    int lx = (int)(wx + (p.X - camX) * cs + cs + 4), ly = (int)(wy + (p.Z - camZ) * cs + cs / 2f - fs / 2f);
+                    if (lx < wx + vw - 20 && ly > wy && ly < wy + vh - fs)
                     {
-                        Text(p.Name, lx + 1, ly + 1, 14, C(0, 0, 0, 200));
-                        Text(p.Name, lx, ly, 14, p.Kind == PlaceKind.Town ? White : Orange);
+                        Text(p.Name, lx + 1, ly + 1, fs, C(0, 0, 0, 200));
+                        Text(p.Name, lx, ly, fs, p.Kind == PlaceKind.Town ? White : Orange);
                     }
                 }
 
