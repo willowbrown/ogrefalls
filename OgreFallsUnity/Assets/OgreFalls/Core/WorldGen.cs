@@ -154,6 +154,15 @@ namespace OgreFalls
 
             for (int c = 0; c < 2; c++) PlaceSites(m, rng, c);
 
+            // A town always gets open ground: any mountain or volcano within two tiles is levelled. No random numbers, so nothing else moves.
+            foreach (var t in m.Places.Where(p => p.Kind == PlaceKind.Town))
+            {
+                float cold = Coldness(t.X, t.Z, seed);
+                var ground = cold > 0.22f ? Tile.Snow : cold > 0f ? Tile.Tundra : Warmth(t.X, t.Z, seed) > 0f ? Tile.Jungle : Tile.Grass;
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
+                    { var o = m.Get(t.X + dx, t.Z + dz); if (o == Tile.Mountain) m.T[t.X + dx, t.Z + dz] = ground; else if (o == Tile.Volcano) m.T[t.X + dx, t.Z + dz] = Tile.Ash; }
+            }
+
             foreach (var p in m.Places.Where(p => p.Kind == PlaceKind.Town && p.IsPort))
                 m.Npcs.Add(new Npc
                 {

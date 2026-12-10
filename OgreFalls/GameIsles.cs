@@ -245,7 +245,7 @@ partial class Game
                     if (!seen.Contains((p.X, p.Z))) Fail($"seed {s}: {p.Name} can't be walked to from the {l.Name} jetty");
                 if (seen.Any(t => t.Item1 < WorldGen.MainW)) Fail($"seed {s}: {l.Name} is joined to the old lands");
             }
-            foreach (var t in isles.Where(p => p.Kind == PlaceKind.Town && !p.IsPort))
+            foreach (var t in after.Places.Where(p => p.Kind == PlaceKind.Town))
                 for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
                     if (after.Get(t.X + dx, t.Z + dz) is Tile.Mountain or Tile.Volcano) Fail($"seed {s}: {t.Name} sits beside a mountain at {dx},{dz}");
             var gull = isles.FirstOrDefault(p => p.IsPort);
